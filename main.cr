@@ -366,7 +366,7 @@ title = media_path ? "Kino Player — #{File.basename(media_path)}" : "Kino Play
     title: title,
     width: 1280,
     height: 720,
-    mode: fullscreen ? Garnet::App::Window::Mode::Borderless : Garnet::App::Window::Mode::Windowed,
+    window_mode: fullscreen ? Garnet::App::Window::Mode::Borderless : Garnet::App::Window::Mode::Windowed,
     dark_appearance: true,
   ))
   plugin = KinoPlayer::PlayerPlugin.new(
