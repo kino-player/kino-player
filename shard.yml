@@ -18,26 +18,26 @@ dependencies:
     github: kino-player/kino-milkdrop
     branch: main
   garnet-engine:
-    github: garnet-engine/garnet-engine
+    github: garnet-engine/engine
     branch: main
   garnet-renderer-metal:
-    github: garnet-engine/garnet-renderer-metal
+    github: garnet-engine/renderer-metal
     branch: main
   garnet-renderer-gl:
-    github: garnet-engine/garnet-renderer-gl
+    github: garnet-engine/renderer-gl
     branch: main
   garnet-platform-glfw:
-    github: garnet-engine/garnet-platform-glfw
+    github: garnet-engine/platform-glfw
     branch: main
   garnet-video:
-    github: garnet-engine/garnet-video
+    github: garnet-engine/video
     branch: main
   garnet-audio:
-    github: garnet-engine/garnet-audio
+    github: garnet-engine/audio
     branch: main
   garnet-ui:
-    github: garnet-engine/garnet-ui
+    github: garnet-engine/ui
     branch: main
   garnet-text-system:
-    github: garnet-engine/garnet-text-system
+    github: garnet-engine/text-system
     branch: main
