@@ -12,7 +12,7 @@ targets:
 
 dependencies:
   kino:
-    github: kino-player/kino
+    github: kino-cr/kino
     branch: main
   kino-milkdrop:
     github: kino-player/kino-milkdrop
