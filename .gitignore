@@ -1,7 +1,10 @@
-/docs/
 /lib/
 /bin/
+/dist/
 /.shards/
-*.dwarf
 /shard.lock
+/shard.override.yml
 /kino-player
+*.dwarf
+*.dSYM/
+**/.DS_Store

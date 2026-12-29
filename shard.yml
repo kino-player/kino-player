@@ -23,6 +23,12 @@ dependencies:
   garnet-renderer-metal:
     github: garnet-engine/garnet-renderer-metal
     branch: main
+  garnet-renderer-gl:
+    github: garnet-engine/garnet-renderer-gl
+    branch: main
+  garnet-platform-glfw:
+    github: garnet-engine/garnet-platform-glfw
+    branch: main
   garnet-video:
     github: garnet-engine/garnet-video
     branch: main

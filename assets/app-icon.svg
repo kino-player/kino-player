@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
+  <title id="title">Kino Player App Icon</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E222E"/>
+      <stop offset="100%" stop-color="#0E1016"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="playGrad" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#FF6B4A"/>
+      <stop offset="100%" stop-color="#E5381A"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+    <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  </g>
+  <g transform="translate(200 200) scale(5.2)">
+    <path fill="url(#playGrad)" d="M 10.51 21.00 A 5.00 5.00 0 0 1 19.53 18.03 L 48.41 57.15 A 4.80 4.80 0 0 1 48.41 62.85 L 19.53 101.97 A 5.00 5.00 0 0 1 10.51 99.00 Z"/>
+    <path fill="#FFFFFF" d="M 55.12 62.85 A 4.80 4.80 0 0 1 55.12 57.15 L 83.99 18.03 A 5.00 5.00 0 0 1 88.01 16.00 L 99.58 16.00 A 5.00 5.00 0 0 1 103.61 23.97 L 78.68 57.74 A 3.80 3.80 0 0 0 78.68 62.26 L 103.61 96.03 A 5.00 5.00 0 0 1 99.58 104.00 L 88.01 104.00 A 5.00 5.00 0 0 1 83.99 101.97 Z"/>
+  </g>
+</svg>
