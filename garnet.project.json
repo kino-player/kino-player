@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "Kino Player",
+  "app_id": "org.kino.player",
+  "version": "0.1.0",
+  "executable": "kino-player",
+  "entry": "main.cr",
+  "dependencies": [
+    "garnet-engine",
+    "garnet-video",
+    "garnet-audio",
+    "garnet-ui",
+    "garnet-text-system",
+    "kino",
+    "kino-milkdrop"
+  ],
+  "resources": [],
+  "scenes": {"paths": [], "start": null},
+  "specs": ["spec/kino_player_spec.cr"],
+  "targets": {
+    "desktop-gl": {"platform": "desktop", "backend": "gl"},
+    "desktop-metal": {"platform": "desktop", "backend": "metal", "dependencies": ["garnet-renderer-metal", "appkit"]}
+  },
+  "default_target": "desktop-metal"
+}

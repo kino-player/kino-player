@@ -1,0 +1,37 @@
+name: kino-player
+version: 0.1.0
+description: Native Metal media player built with Kino, Kino Milkdrop, and Garnet UI supporting multi-track video/audio/subtitles, M3U8 playlists, and GPU MilkDrop visualizations
+crystal: ">= 1.19.1"
+license: MIT
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+targets:
+  kino-player:
+    main: main.cr
+
+dependencies:
+  kino:
+    github: kino-cr/kino
+    branch: main
+  kino-milkdrop:
+    github: kino-cr/kino-milkdrop
+    branch: main
+  garnet-engine:
+    github: garnet-engine/garnet-engine
+    branch: main
+  garnet-renderer-metal:
+    github: garnet-engine/garnet-renderer-metal
+    branch: main
+  garnet-video:
+    github: garnet-engine/garnet-video
+    branch: main
+  garnet-audio:
+    github: garnet-engine/garnet-audio
+    branch: main
+  garnet-ui:
+    github: garnet-engine/garnet-ui
+    branch: main
+  garnet-text-system:
+    github: garnet-engine/garnet-text-system
+    branch: main
