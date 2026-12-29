@@ -23,6 +23,9 @@ dependencies:
   garnet-renderer-metal:
     github: garnet-engine/renderer-metal
     branch: main
+  appkit:
+    github: garnet-engine/appkit.cr
+    branch: main
   garnet-renderer-gl:
     github: garnet-engine/renderer-gl
     branch: main
