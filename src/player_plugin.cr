@@ -154,6 +154,8 @@ module KinoPlayer
     @last_playlist_click_idx : Int32 = -1
     @title_revision : UInt64 = 0_u64
     @current_title_text : String = "Kino Player"
+    @title_label : Garnet::Entity? = nil
+    @playlist_header_label : Garnet::Entity? = nil
 
     ACTIVE_ACCENT = Garnet::Color.new(0.28_f32, 0.64_f32, 1.0_f32, 1.0_f32)
     DIM_ICON      = Garnet::Color.new(0.72_f32, 0.76_f32, 0.82_f32, 0.9_f32)
@@ -415,6 +417,7 @@ module KinoPlayer
         @current_title_text = stem.empty? ? File.basename(path) : stem
       end
       @title_revision &+= 1
+      @title_label.try { |lbl| lbl << Garnet::UI::LabelText.new(@current_title_text) }
 
       suffix = new_session.audio_only? ? " (Audio)" : ""
       @on_title_change.try(&.call("Kino Player — #{File.basename(path)}#{suffix}"))
@@ -451,14 +454,7 @@ module KinoPlayer
             justify: :center,
             box: Garnet::UI::BoxStyle.new(fill: Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)),
           ) do |tb|
-            title_lbl = tb.label(@current_title_text, size: 13_f32, color: Garnet::Color.new(0.95_f32, 0.96_f32, 0.98_f32, 0.92_f32))
-            title_lbl << Garnet::UI::Bind.value(
-              Garnet::UI::LabelText,
-              Garnet::UI::ProcTarget(String).new(
-                revision: -> { @title_revision.as(UInt64?) },
-                read: -> { @current_title_text },
-              ),
-            )
+            @title_label = tb.label(@current_title_text, size: 13_f32, color: Garnet::Color.new(0.95_f32, 0.96_f32, 0.98_f32, 0.92_f32))
           end
           @title_bar = title_strip
 
@@ -691,9 +687,7 @@ module KinoPlayer
             align: :center,
             box: Garnet::UI::BoxStyle.new(bottom: hdr_border),
           ) do |hdr|
-            hdr.label(size: 13_f32, color: Garnet::Color::WHITE, revision: -> { @playlist.revision }) do
-              "Playlist (#{@playlist.size})"
-            end
+            @playlist_header_label = hdr.label("Playlist (#{@playlist.size})", size: 13_f32, color: Garnet::Color::WHITE)
             hdr.spacer
             hdr.button("×", width: 22_f32, height: 22_f32, size: 12_f32) do |event|
               event.defer { self.playlist_open = false; nil }
@@ -822,6 +816,7 @@ module KinoPlayer
     end
 
     private def rebuild_playlist_rows! : Nil
+      @playlist_header_label.try { |lbl| lbl << Garnet::UI::LabelText.new("Playlist (#{@playlist.size})") }
       host = @playlist_list_host
       return unless host
       @playlist_built_revision = @playlist.revision
