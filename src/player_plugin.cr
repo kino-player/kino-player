@@ -160,7 +160,7 @@ module KinoPlayer
 
     def initialize(
       @session : MediaSession? = nil,
-      @family : Garnet::Text::FontFamily = Garnet::Text::SystemFont.family,
+      @family : Garnet::Text::FontFamily = Garnet::Text.system_family,
       *,
       @start_fullscreen : Bool = false,
       enable_audio_device : Bool = true,
