@@ -12,10 +12,10 @@ targets:
 
 dependencies:
   kino:
-    github: kino-cr/kino
+    github: kino-player/kino
     branch: main
   kino-milkdrop:
-    github: kino-cr/kino-milkdrop
+    github: kino-player/kino-milkdrop
     branch: main
   garnet-engine:
     github: garnet-engine/garnet-engine

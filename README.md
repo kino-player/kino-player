@@ -1,6 +1,6 @@
 # Kino Player
 
-Native media player built with **[Kino](https://github.com/kino-cr/kino)**, **[Kino Milkdrop](https://github.com/kino-cr/kino-milkdrop)**, and **Garnet** (`garnet-renderer-metal` on macOS, `garnet-renderer-gl` on Linux/Windows, `garnet-video`, `garnet-audio`, `garnet-ui`, `garnet-engine`).
+Native media player built with **[Kino](https://github.com/kino-player/kino)**, **[Kino Milkdrop](https://github.com/kino-player/kino-milkdrop)**, and **Garnet** (`garnet-renderer-metal` on macOS, `garnet-renderer-gl` on Linux/Windows, `garnet-video`, `garnet-audio`, `garnet-ui`, `garnet-engine`).
 
 ![Kino Player playing audio with GPU MilkDrop visualization](assets/screenshot.png)
 

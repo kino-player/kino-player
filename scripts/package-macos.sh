@@ -93,7 +93,7 @@ cat > "$CONTENTS/Info.plist" << PLIST
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
-  <string>org.kino-cr.kino-player</string>
+  <string>org.kino-player.kino-player</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
