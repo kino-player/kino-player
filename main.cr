@@ -7,13 +7,6 @@ require "garnet-engine"
 {% end %}
 require "./src/player_plugin"
 
-# Work around a Crystal 1.22.3 codegen ICE when only a single concrete subclass
-# (`ComputedTarget(String)`) of `Garnet::UI::Target(String)` is instantiated.
-private TARGET_STRING_ICE_WORKAROUND = Garnet::UI::ProcTarget(String).new(
-  revision: -> { nil.as(UInt64?) },
-  read: -> { "" },
-).as(Garnet::UI::Target(String))
-
 {% if flag?(:darwin) %}
   # Native Metal presenter bridging `Garnet::App::Rendering` frames to `Garnet::Metal::Renderer`
   # and `AppKit::MetalWindow` (using `samples: 1` at full native physical Retina pixels).
