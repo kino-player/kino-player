@@ -452,7 +452,7 @@ module KinoPlayer
             box: Garnet::UI::BoxStyle.new(fill: Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)),
           ) do |tb|
             title_lbl = tb.label(@current_title_text, size: 13_f32, color: Garnet::Color.new(0.95_f32, 0.96_f32, 0.98_f32, 0.92_f32))
-            title_lbl << Garnet::UI::Binding.value(
+            title_lbl << Garnet::UI::Bind.value(
               Garnet::UI::LabelText,
               Garnet::UI::ProcTarget(String).new(
                 revision: -> { @title_revision.as(UInt64?) },
