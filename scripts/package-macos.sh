@@ -13,6 +13,7 @@ CONTENTS="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 FRAMEWORKS_DIR="$CONTENTS/Frameworks"
 RESOURCES_DIR="$CONTENTS/Resources"
+ENTITLEMENTS="$APP_ROOT/assets/entitlements.plist"
 
 echo "==> Packaging ${APP_NAME} v${VERSION} (macOS ${ARCH})"
 
@@ -132,23 +133,44 @@ cat > "$CONTENTS/Info.plist" << PLIST
 </plist>
 PLIST
 
-# 5. Sign app bundle (Developer ID when MACOS_SIGN_IDENTITY is set, otherwise ad-hoc)
+# 5. Sign app bundle inside-out (Developer ID + Hardened Runtime when MACOS_SIGN_IDENTITY is set, otherwise ad-hoc)
 SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 echo "==> Code signing bundle (identity: ${SIGN_IDENTITY})..."
 if [ "$SIGN_IDENTITY" = "-" ]; then
-  codesign --force --deep --sign - "$APP_BUNDLE"
+  for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
+    [ -f "$dylib" ] && codesign --force --sign - "$dylib"
+  done
+  codesign --force --sign - "$BIN_PATH"
+  codesign --force --sign - "$APP_BUNDLE"
 else
-  codesign --force --deep --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
+  for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
+    [ -f "$dylib" ] && codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$dylib"
+  done
+  codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY" "$BIN_PATH"
+  codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
+fi
+codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+
+# 6. Notarize & staple .app bundle when MACOS_NOTARY_PROFILE is set (e.g. "CI_NOTARY")
+NOTARY_PROFILE="${MACOS_NOTARY_PROFILE:-}"
+if [ -n "$NOTARY_PROFILE" ]; then
+  echo "==> Submitting ${APP_NAME}.app for notarization (profile: ${NOTARY_PROFILE})..."
+  NOTARY_ZIP="$(mktemp -d)/Kino-Player-notarize.zip"
+  ditto -c -k --keepParent "$APP_BUNDLE" "$NOTARY_ZIP"
+  xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+  rm -rf "$(dirname "$NOTARY_ZIP")"
+  echo "==> Stapling ${APP_NAME}.app..."
+  xcrun stapler staple "$APP_BUNDLE"
 fi
 
-# 6. Create .zip archive
+# 7. Create .zip archive (from the signed/stapled .app)
 ZIP_PATH="$OUT_DIR/Kino-Player-${VERSION}-macos-${ARCH}.zip"
 rm -f "$ZIP_PATH" "$ZIP_PATH.sha256"
 echo "==> Creating $(basename "$ZIP_PATH")..."
 ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "$ZIP_PATH"
 (cd "$OUT_DIR" && shasum -a 256 "$(basename "$ZIP_PATH")" > "$(basename "$ZIP_PATH").sha256")
 
-# 7. Create .dmg disk image with Applications symlink
+# 8. Create .dmg disk image with Applications symlink
 DMG_PATH="$OUT_DIR/Kino-Player-${VERSION}-macos-${ARCH}.dmg"
 rm -f "$DMG_PATH" "$DMG_PATH.sha256"
 echo "==> Creating $(basename "$DMG_PATH")..."
@@ -157,6 +179,19 @@ cp -R "$APP_BUNDLE" "$DMG_STAGE/"
 ln -s /Applications "$DMG_STAGE/Applications"
 hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH" >/dev/null
 rm -rf "$DMG_STAGE"
+
+if [ "$SIGN_IDENTITY" != "-" ]; then
+  echo "==> Signing $(basename "$DMG_PATH")..."
+  codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
+fi
+
+if [ -n "$NOTARY_PROFILE" ]; then
+  echo "==> Submitting $(basename "$DMG_PATH") for notarization..."
+  xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+  echo "==> Stapling $(basename "$DMG_PATH")..."
+  xcrun stapler staple "$DMG_PATH"
+fi
+
 (cd "$OUT_DIR" && shasum -a 256 "$(basename "$DMG_PATH")" > "$(basename "$DMG_PATH").sha256")
 
 echo "==> Done!"

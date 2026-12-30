@@ -43,14 +43,41 @@ jobs:
             git config --global url."https://x-access-token:${GARNET_SHARDS_TOKEN}@github.com/garnet-engine/".insteadOf "https://github.com/garnet-engine/"
           fi
 
+      - name: Import signing certificate
+        if: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 != '' }}
+        uses: apple-actions/import-codesign-certs@v6
+        with:
+          p12-file-base64: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 }}
+          p12-password: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}
+
+      - name: Store notarization credentials
+        if: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcrun notarytool store-credentials "CI_NOTARY" \
+            --apple-id "$APPLE_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --team-id "$APPLE_TEAM_ID"
+
       - name: Install shards
         run: shards install
 
       - name: Build and package macOS .app, .dmg, and .zip
         env:
+          HAS_CERT: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 != '' }}
+          HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
           MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
           chmod +x scripts/package-macos.sh
+          if [ "$HAS_CERT" = "true" ] && [ -z "${MACOS_SIGN_IDENTITY:-}" ]; then
+            export MACOS_SIGN_IDENTITY="Developer ID Application"
+          fi
+          if [ "$HAS_NOTARY" = "true" ]; then
+            export MACOS_NOTARY_PROFILE="CI_NOTARY"
+          fi
           ./scripts/package-macos.sh "${{ inputs.version }}"
 
       - uses: actions/upload-artifact@v4
