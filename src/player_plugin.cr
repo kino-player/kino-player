@@ -772,7 +772,9 @@ module KinoPlayer
       handle_pending_open_paths
 
       # Automatically stream through the 9,795 shuffled Cream of the Crop presets
-      if @gpu_renderer
+      # only while the visualizer is actually shown (idle or audio-only playback).
+      showing_visualizer = @session.nil? || @session.not_nil!.audio_only?
+      if @gpu_renderer && showing_visualizer
         if !@vis_loaded_first_online
           if first = with_prefetch_lock { @prefetched_presets.shift? }
             @vis_loaded_first_online = true
@@ -1454,11 +1456,11 @@ module KinoPlayer
         end
         @overlay.wake
       elsif kb.pressed?(Garnet::Input::Key::Escape)
-        if window = world.resource?(Garnet::App::Window)
+        if @context_menu_popup
+          dismiss_context_menu!
+        elsif window = world.resource?(Garnet::App::Window)
           if !window.mode.windowed?
             window.mode = Garnet::App::Window::Mode::Windowed
-          else
-            world.exit
           end
         end
       end

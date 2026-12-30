@@ -1,5 +1,5 @@
 name: kino-player
-version: 0.1.0
+version: 0.1.1
 description: Native Metal media player built with Kino, Kino Milkdrop, and Garnet UI supporting multi-track video/audio/subtitles, M3U8 playlists, and GPU MilkDrop visualizations
 crystal: ">= 1.19.1"
 license: MIT

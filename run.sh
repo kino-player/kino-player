@@ -12,10 +12,10 @@ SEARCH="$STDLIB"
 for dir in "$KINO_ROOT"/kino*/src; do
   [ -d "$dir" ] && SEARCH="$SEARCH:$dir"
 done
-[ -d "$GARNET_ROOT/engine/lib" ] && SEARCH="$SEARCH:$GARNET_ROOT/engine/lib"
 for dir in "$GARNET_ROOT"/*/src; do
   [ -d "$dir" ] && SEARCH="$SEARCH:$dir"
 done
+[ -d "$GARNET_ROOT/engine/lib" ] && SEARCH="$SEARCH:$GARNET_ROOT/engine/lib"
 
 LINK_FLAGS=""
 if [ "$(uname -s)" = "Darwin" ]; then
