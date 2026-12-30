@@ -143,6 +143,7 @@ if [ "$SIGN_IDENTITY" = "-" ]; then
   codesign --force --sign - "$BIN_PATH"
   codesign --force --sign - "$APP_BUNDLE"
 else
+  security find-identity -v -p codesigning
   for dylib in "$FRAMEWORKS_DIR"/*.dylib; do
     [ -f "$dylib" ] && codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$dylib"
   done
