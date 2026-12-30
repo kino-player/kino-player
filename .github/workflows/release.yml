@@ -25,6 +25,9 @@ jobs:
     name: Package macOS (arm64)
     runs-on: macos-15
     timeout-minutes: 40
+    env:
+      HAS_CERT: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -44,14 +47,14 @@ jobs:
           fi
 
       - name: Import signing certificate
-        if: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 != '' }}
+        if: env.HAS_CERT == 'true'
         uses: apple-actions/import-codesign-certs@v6
         with:
           p12-file-base64: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 }}
           p12-password: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_PASSWORD }}
 
       - name: Store notarization credentials
-        if: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        if: env.HAS_NOTARY == 'true'
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
@@ -67,8 +70,6 @@ jobs:
 
       - name: Build and package macOS .app, .dmg, and .zip
         env:
-          HAS_CERT: ${{ secrets.APPLE_DEVELOPER_CERTIFICATE_P12 != '' }}
-          HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
           MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
           chmod +x scripts/package-macos.sh
