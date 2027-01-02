@@ -1,10 +1,10 @@
-require "garnet-audio"
+require "kino-device"
 require "./media_session"
 
 module KinoPlayer
-  # `Garnet::Audio::SoundSource` streaming live stereo 48 kHz PCM from the active `MediaSession?`,
-  # optionally processed through a `Kino::DSP::Chain` (10-band GraphicEQ + brickwall Limiter).
-  class SessionAudioSource < Garnet::Audio::SoundSource
+  # Streaming stereo 48 kHz PCM source reading from the active `MediaSession?`,
+  # processed through a `Kino::DSP::Chain` (10-band GraphicEQ + brickwall Limiter).
+  class SessionAudioSource
     property session : MediaSession?
     getter dsp_chain : Kino::DSP::Chain
     getter eq : Kino::DSP::GraphicEQ
@@ -53,12 +53,11 @@ module KinoPlayer
     end
   end
 
-  # Main-thread audio output driver pumping `Garnet::Audio::Device` + `Mixer`
-  # each frame (supports hot-swapping `MediaSession` when opening a new file).
+  # Main-thread audio output driver pumping `Kino::Device::Device` directly
+  # each frame (zero `garnet-audio` dependency; supports hot-swapping `MediaSession`).
   class AudioOutput
     @session : MediaSession?
-    @device : Garnet::Audio::Device? = nil
-    @mixer : Garnet::Audio::Mixer? = nil
+    @device : Kino::Device::Device? = nil
     @source : SessionAudioSource? = nil
     @started : Bool = false
 
@@ -71,17 +70,18 @@ module KinoPlayer
       new_session
     end
 
+    def eq : Kino::DSP::GraphicEQ?
+      @source.try(&.eq)
+    end
+
     def start : Nil
       return if @started
       @started = true
-      device = Garnet::Audio::Device.new(MediaSession::AUDIO_SAMPLE_RATE, capacity: 16_384)
-      mixer = Garnet::Audio::Mixer.new(MediaSession::AUDIO_SAMPLE_RATE)
+      device = Kino::Device::Device.new(MediaSession::AUDIO_SAMPLE_RATE, capacity: 16_384)
       source = SessionAudioSource.new(@session)
-      mixer.play_source(source)
-      device.pump(mixer, 8192)
+      device.pump(source, 8192)
       device.start
       @device = device
-      @mixer = mixer
       @source = source
     rescue ex
       STDERR.puts "KinoPlayer::AudioOutput warning: #{ex.message}"
@@ -90,10 +90,10 @@ module KinoPlayer
     def pump : Nil
       start unless @started
       device = @device
-      mixer = @mixer
-      return unless device && mixer
-      device.pump(mixer, 8192)
-      Garnet::ReleaseQueue.drain_current
+      source = @source
+      return unless device && source
+      device.pump(source, 8192)
+      Kino::Device::ReleaseQueue.drain_current
     rescue ex
       STDERR.puts "KinoPlayer::AudioOutput pump error: #{ex.message}"
     end
@@ -103,9 +103,8 @@ module KinoPlayer
       @source = nil
       @device.try(&.close)
       @device = nil
-      @mixer = nil
       @started = false
-      Garnet::ReleaseQueue.drain_current
+      Kino::Device::ReleaseQueue.drain_current
     rescue
     end
   end

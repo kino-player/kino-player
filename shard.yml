@@ -35,8 +35,8 @@ dependencies:
   garnet-video:
     github: garnet-engine/video
     branch: main
-  garnet-audio:
-    github: garnet-engine/audio
+  kino-device:
+    github: kino-player/kino-device
     branch: main
   garnet-ui:
     github: garnet-engine/ui
