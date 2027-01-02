@@ -7,7 +7,7 @@ Native media player built with **[Kino](https://github.com/kino-player/kino)**, 
 ## Features
 
 - **Edge-to-Edge Native Metal Playback (macOS)** with unified transparent titlebar, embedded traffic lights, and auto-hiding track title header; OpenGL + GLFW on Linux and Windows
-- **Multi-Container Video Playback**: `MP4`, `MOV`, `MKV`, `WebM`, `MPEG-TS` with H.264, HEVC, VP9, and AV1 (hardware-accelerated via VideoToolbox / VA-API / MediaFoundation with zero-copy IOSurface on macOS)
+- **Multi-Container Video Playback**: `MP4`, `MOV`, `MKV`, `WebM`, `MPEG-TS` with H.264, HEVC, VP9, and AV1 (hardware-accelerated via VideoToolbox with zero-copy IOSurface on macOS, Windows Media Foundation MFT on Windows, and pure-Crystal software decoding on Linux and as fallback)
 - **Multi-Track Audio Switching**: `AAC`, `AC-3`, `Opus`, `Vorbis`, `FLAC`, `MP3`, `ALAC`, and `PCM` with automatic multichannel downmixing
 - **Multi-Track Subtitle Switching & GPU Rendering**: `SRT`, `WebVTT`, `ASS/SSA`, `PGS`, and `tx3g` (embedded or external) rendered to crisp `RGBA8` textures via `Kino::Subtitle::Renderer`
 - **GPU-Accelerated MilkDrop Visualizer**: Full `.milk` preset & EEL2 bytecode engine for audio files, with built-in presets and background streaming from the Cream of the Crop preset library
@@ -21,7 +21,12 @@ Native media player built with **[Kino](https://github.com/kino-player/kino)**, 
 - **`Left` / `Right`**: Seek `-10s` / `+10s`
 - **`Up` / `Down`**: Volume `+5%` / `-5%`
 - **`M`**: Mute / Unmute
-- **`Esc`**: Exit fullscreen (or quit if windowed)
+- **`C`**: Next / cycle chapter or subsong
+- **`V`**: Next visualizer preset
+- **`L`**: Toggle playlist panel
+- **`E`**: Toggle equalizer panel
+- **`[` / `]`**: Decrease / increase playback speed
+- **`Esc`**: Exit fullscreen
 
 ## Run Locally
 
