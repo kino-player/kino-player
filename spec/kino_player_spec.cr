@@ -264,11 +264,11 @@ describe KinoPlayer do
           end
           s.analyzer.bass.should be > 0.01_f32
 
-          # Opening the right-side playlist panel reduces the video/visualizer area width
+          # Opening the translucent right-side playlist panel keeps full-width stage rendering behind it
           plugin.last_video_area_width.should eq(1280_f32)
           plugin.toggle_playlist_panel.should be_true
           world.frame(1.0_f32 / 60.0_f32)
-          plugin.last_video_area_width.should eq(1280_f32 - KinoPlayer::PlayerPlugin::PLAYLIST_PANEL_WIDTH)
+          plugin.last_video_area_width.should eq(1280_f32)
 
           # Drag-to-reorder row 0 down to row 2 via pointer press/move/release
           plugin.playlist.add("/media/b.mp3", title: "Second")

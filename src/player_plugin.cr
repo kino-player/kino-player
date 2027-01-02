@@ -463,7 +463,7 @@ module KinoPlayer
 
       bar_bg = Garnet::Color.new(0.06_f32, 0.07_f32, 0.09_f32, 0.84_f32)
       bar_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
-      panel_bg = Garnet::Color.new(0.07_f32, 0.08_f32, 0.11_f32, 0.96_f32)
+      panel_bg = Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)
       panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32))
 
       bar : Garnet::Entity? = nil
@@ -1465,20 +1465,28 @@ module KinoPlayer
         in .eq_preset_loudness?     then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Loudness)
         in .replay_gain_off?
           @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Off }
+          MacMenu.set_replay_gain_checked(MacMenu::Action::ReplayGainOff)
         in .replay_gain_track?
           @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Track }
+          MacMenu.set_replay_gain_checked(MacMenu::Action::ReplayGainTrack)
         in .replay_gain_album?
           @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Album }
+          MacMenu.set_replay_gain_checked(MacMenu::Action::ReplayGainAlbum)
         in .transition_off?
           @audio_output.try { |ao| ao.gapless = false; ao.crossfade_seconds = 0.0 }
+          MacMenu.set_transition_checked(MacMenu::Action::TransitionOff)
         in .transition_gapless?
           @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 0.0 }
+          MacMenu.set_transition_checked(MacMenu::Action::TransitionGapless)
         in .transition_crossfade2s?
           @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 2.0 }
+          MacMenu.set_transition_checked(MacMenu::Action::TransitionCrossfade2s)
         in .transition_crossfade4s?
           @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 4.0 }
+          MacMenu.set_transition_checked(MacMenu::Action::TransitionCrossfade4s)
         in .transition_crossfade6s?
           @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 6.0 }
+          MacMenu.set_transition_checked(MacMenu::Action::TransitionCrossfade6s)
         in .speed050? then set_playback_speed(0.5)
         in .speed075? then set_playback_speed(0.75)
         in .speed100? then set_playback_speed(1.0)
@@ -1709,8 +1717,8 @@ module KinoPlayer
       sh = screen.height
       @last_screen_width = full_w
       @last_screen_height = sh
-      # Reduce the video/visualizer area width when the right-side drawer (Playlist or EQ) is open.
-      stage_w = (@playlist_open || @eq_open) ? {full_w - PLAYLIST_PANEL_WIDTH, 1_f32}.max : full_w
+      # Render full-width edge-to-edge so the translucent top bar and right-side drawer float over the stage.
+      stage_w = full_w
       @last_video_area_width = stage_w
       linear_sampler = Garnet::Graphics::Sampler.new(Garnet::Graphics::Filter::Linear)
 
@@ -1807,8 +1815,8 @@ module KinoPlayer
     EQ_BAND_LABELS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     private def build_eq_panel!(root : Garnet::Entity) : Nil
-      panel_bg = Garnet::Color.new(0.07_f32, 0.08_f32, 0.11_f32, 0.96_f32)
-      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
+      panel_bg = Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)
+      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32))
       hdr_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.10_f32))
       chip_box = Garnet::UI::BoxStyle.new(
         fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.08_f32),
@@ -1932,7 +1940,23 @@ module KinoPlayer
       end
       @eq_preset_label.try { |l| l << Garnet::UI::LabelText.new(preset.to_s) }
       @eq_bypass_label.try { |l| l << Garnet::UI::LabelText.new("On") }
+      MacMenu.set_eq_preset_checked(eq_preset_menu_action(preset))
       sync_eq_to_ui
+    end
+
+    private def eq_preset_menu_action(preset : Kino::DSP::GraphicEQ::Preset) : MacMenu::Action
+      case preset
+      in .flat?         then MacMenu::Action::EqPresetFlat
+      in .bass_boost?   then MacMenu::Action::EqPresetBassBoost
+      in .vocal?        then MacMenu::Action::EqPresetVocal
+      in .rock?         then MacMenu::Action::EqPresetRock
+      in .electronic?   then MacMenu::Action::EqPresetElectronic
+      in .classical?    then MacMenu::Action::EqPresetClassical
+      in .jazz?         then MacMenu::Action::EqPresetJazz
+      in .pop?          then MacMenu::Action::EqPresetPop
+      in .treble_boost? then MacMenu::Action::EqPresetTrebleBoost
+      in .loudness?     then MacMenu::Action::EqPresetLoudness
+      end
     end
 
     private def cycle_eq_preset : Nil
@@ -1975,6 +1999,7 @@ module KinoPlayer
             eq.set_band(idx, val.to_f64)
             @eq_band_labels[idx]?.try { |l| l << Garnet::UI::LabelText.new(format_db(val)) }
             @eq_preset_label.try { |l| l << Garnet::UI::LabelText.new("Custom") }
+            MacMenu.set_eq_preset_checked(nil)
           end
         end
       end
@@ -2007,6 +2032,20 @@ module KinoPlayer
     private def set_playback_speed(speed : Float64) : Nil
       @playback_speed = speed.clamp(0.25, 4.0)
       @session.try { |s| s.playback_speed = @playback_speed }
+      speed_action = if (@playback_speed - 0.5).abs < 0.01
+                       MacMenu::Action::Speed050
+                     elsif (@playback_speed - 0.75).abs < 0.01
+                       MacMenu::Action::Speed075
+                     elsif (@playback_speed - 1.0).abs < 0.01
+                       MacMenu::Action::Speed100
+                     elsif (@playback_speed - 1.25).abs < 0.01
+                       MacMenu::Action::Speed125
+                     elsif (@playback_speed - 1.5).abs < 0.01
+                       MacMenu::Action::Speed150
+                     elsif (@playback_speed - 2.0).abs < 0.01
+                       MacMenu::Action::Speed200
+                     end
+      MacMenu.set_speed_checked(speed_action)
       refresh_title_label!
     end
 

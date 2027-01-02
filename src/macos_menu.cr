@@ -102,6 +102,10 @@ module KinoPlayer
         Proc(LibObjC::Id, LibObjC::Sel, UInt64, Void).new(msg_send_ptr, Pointer(Void).null).call(r, s, a)
       end
 
+      private def self.msg_void_int(r : LibObjC::Id, s : LibObjC::Sel, a : Int64) : Nil
+        Proc(LibObjC::Id, LibObjC::Sel, Int64, Void).new(msg_send_ptr, Pointer(Void).null).call(r, s, a)
+      end
+
       private def self.msg_id_ulong(r : LibObjC::Id, s : LibObjC::Sel, a : UInt64) : LibObjC::Id
         Proc(LibObjC::Id, LibObjC::Sel, UInt64, LibObjC::Id).new(msg_send_ptr, Pointer(Void).null).call(r, s, a)
       end
@@ -121,6 +125,34 @@ module KinoPlayer
       @@pending = Deque(Action).new
       @@installed = false
       @@target : LibObjC::Id = Pointer(Void).null
+      @@speed_items = Hash(Action, LibObjC::Id).new
+      @@eq_preset_items = Hash(Action, LibObjC::Id).new
+      @@replay_gain_items = Hash(Action, LibObjC::Id).new
+      @@transition_items = Hash(Action, LibObjC::Id).new
+
+      private def self.set_radio_group(items : Hash(Action, LibObjC::Id), active : Action?) : Nil
+        sel = LibObjC.register_name("setState:")
+        items.each do |act, item|
+          next if item.null?
+          msg_void_int(item, sel, act == active ? 1_i64 : 0_i64)
+        end
+      end
+
+      def self.set_speed_checked(action : Action?) : Nil
+        set_radio_group(@@speed_items, action)
+      end
+
+      def self.set_eq_preset_checked(action : Action?) : Nil
+        set_radio_group(@@eq_preset_items, action)
+      end
+
+      def self.set_replay_gain_checked(action : Action?) : Nil
+        set_radio_group(@@replay_gain_items, action)
+      end
+
+      def self.set_transition_checked(action : Action?) : Nil
+        set_radio_group(@@transition_items, action)
+      end
 
       private def self.ns_string(str : String) : LibObjC::Id
         cls = LibObjC.get_class("NSString")
@@ -327,12 +359,13 @@ module KinoPlayer
         add_separator(play_menu)
         speed_item = add_item(play_menu, "Playback Speed", nil)
         speed_menu = make_menu("Playback Speed")
-        add_item(speed_menu, "0.5×", "speed050:", "", target: @@target)
-        add_item(speed_menu, "0.75×", "speed075:", "", target: @@target)
-        add_item(speed_menu, "1.0× (Normal)", "speed100:", "", target: @@target)
-        add_item(speed_menu, "1.25×", "speed125:", "", target: @@target)
-        add_item(speed_menu, "1.5×", "speed150:", "", target: @@target)
-        add_item(speed_menu, "2.0×", "speed200:", "", target: @@target)
+        @@speed_items[Action::Speed050] = add_item(speed_menu, "0.5×", "speed050:", "", target: @@target)
+        @@speed_items[Action::Speed075] = add_item(speed_menu, "0.75×", "speed075:", "", target: @@target)
+        @@speed_items[Action::Speed100] = add_item(speed_menu, "1.0× (Normal)", "speed100:", "", target: @@target)
+        @@speed_items[Action::Speed125] = add_item(speed_menu, "1.25×", "speed125:", "", target: @@target)
+        @@speed_items[Action::Speed150] = add_item(speed_menu, "1.5×", "speed150:", "", target: @@target)
+        @@speed_items[Action::Speed200] = add_item(speed_menu, "2.0×", "speed200:", "", target: @@target)
+        set_speed_checked(Action::Speed100)
         msg_void_id(speed_item, LibObjC.register_name("setSubmenu:"), speed_menu)
         add_separator(play_menu)
         add_item(play_menu, "Toggle Shuffle", "toggleShuffle:", "", target: @@target)
@@ -352,36 +385,39 @@ module KinoPlayer
 
         eq_preset_item = add_item(audio_menu, "EQ Preset", nil)
         eq_preset_menu = make_menu("EQ Preset")
-        add_item(eq_preset_menu, "Flat", "eqFlat:", "", target: @@target)
-        add_item(eq_preset_menu, "Bass Boost", "eqBassBoost:", "", target: @@target)
-        add_item(eq_preset_menu, "Vocal", "eqVocal:", "", target: @@target)
-        add_item(eq_preset_menu, "Rock", "eqRock:", "", target: @@target)
-        add_item(eq_preset_menu, "Electronic", "eqElectronic:", "", target: @@target)
-        add_item(eq_preset_menu, "Classical", "eqClassical:", "", target: @@target)
-        add_item(eq_preset_menu, "Jazz", "eqJazz:", "", target: @@target)
-        add_item(eq_preset_menu, "Pop", "eqPop:", "", target: @@target)
-        add_item(eq_preset_menu, "Treble Boost", "eqTrebleBoost:", "", target: @@target)
-        add_item(eq_preset_menu, "Loudness", "eqLoudness:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetFlat] = add_item(eq_preset_menu, "Flat", "eqFlat:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetBassBoost] = add_item(eq_preset_menu, "Bass Boost", "eqBassBoost:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetVocal] = add_item(eq_preset_menu, "Vocal", "eqVocal:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetRock] = add_item(eq_preset_menu, "Rock", "eqRock:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetElectronic] = add_item(eq_preset_menu, "Electronic", "eqElectronic:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetClassical] = add_item(eq_preset_menu, "Classical", "eqClassical:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetJazz] = add_item(eq_preset_menu, "Jazz", "eqJazz:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetPop] = add_item(eq_preset_menu, "Pop", "eqPop:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetTrebleBoost] = add_item(eq_preset_menu, "Treble Boost", "eqTrebleBoost:", "", target: @@target)
+        @@eq_preset_items[Action::EqPresetLoudness] = add_item(eq_preset_menu, "Loudness", "eqLoudness:", "", target: @@target)
+        set_eq_preset_checked(Action::EqPresetFlat)
         msg_void_id(eq_preset_item, LibObjC.register_name("setSubmenu:"), eq_preset_menu)
 
         add_separator(audio_menu)
 
         rg_item = add_item(audio_menu, "ReplayGain", nil)
         rg_menu = make_menu("ReplayGain")
-        add_item(rg_menu, "Off", "rgOff:", "", target: @@target)
-        add_item(rg_menu, "Track", "rgTrack:", "", target: @@target)
-        add_item(rg_menu, "Album", "rgAlbum:", "", target: @@target)
+        @@replay_gain_items[Action::ReplayGainOff] = add_item(rg_menu, "Off", "rgOff:", "", target: @@target)
+        @@replay_gain_items[Action::ReplayGainTrack] = add_item(rg_menu, "Track", "rgTrack:", "", target: @@target)
+        @@replay_gain_items[Action::ReplayGainAlbum] = add_item(rg_menu, "Album", "rgAlbum:", "", target: @@target)
+        set_replay_gain_checked(Action::ReplayGainOff)
         msg_void_id(rg_item, LibObjC.register_name("setSubmenu:"), rg_menu)
 
         add_separator(audio_menu)
 
         trans_item = add_item(audio_menu, "Crossfade", nil)
         trans_menu = make_menu("Crossfade")
-        add_item(trans_menu, "Off", "transOff:", "", target: @@target)
-        add_item(trans_menu, "0s (Gapless)", "transGapless:", "", target: @@target)
-        add_item(trans_menu, "2s", "transXfade2s:", "", target: @@target)
-        add_item(trans_menu, "4s", "transXfade4s:", "", target: @@target)
-        add_item(trans_menu, "6s", "transXfade6s:", "", target: @@target)
+        @@transition_items[Action::TransitionOff] = add_item(trans_menu, "Off", "transOff:", "", target: @@target)
+        @@transition_items[Action::TransitionGapless] = add_item(trans_menu, "0s (Gapless)", "transGapless:", "", target: @@target)
+        @@transition_items[Action::TransitionCrossfade2s] = add_item(trans_menu, "2s", "transXfade2s:", "", target: @@target)
+        @@transition_items[Action::TransitionCrossfade4s] = add_item(trans_menu, "4s", "transXfade4s:", "", target: @@target)
+        @@transition_items[Action::TransitionCrossfade6s] = add_item(trans_menu, "6s", "transXfade6s:", "", target: @@target)
+        set_transition_checked(Action::TransitionGapless)
         msg_void_id(trans_item, LibObjC.register_name("setSubmenu:"), trans_menu)
 
         msg_void_id(audio_menu_item, LibObjC.register_name("setSubmenu:"), audio_menu)
@@ -488,6 +524,18 @@ module KinoPlayer
       end
 
       def self.drain_actions(& : Action ->) : Nil
+      end
+
+      def self.set_speed_checked(action : Action?) : Nil
+      end
+
+      def self.set_eq_preset_checked(action : Action?) : Nil
+      end
+
+      def self.set_replay_gain_checked(action : Action?) : Nil
+      end
+
+      def self.set_transition_checked(action : Action?) : Nil
       end
 
       def self.open_files_dialog(title : String, extensions : Array(String)? = nil, *, multiple : Bool = true) : Array(String)
