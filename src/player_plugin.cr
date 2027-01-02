@@ -463,8 +463,8 @@ module KinoPlayer
 
       bar_bg = Garnet::Color.new(0.06_f32, 0.07_f32, 0.09_f32, 0.84_f32)
       bar_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
-      panel_bg = Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)
-      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32))
+      panel_bg = bar_bg
+      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
 
       bar : Garnet::Entity? = nil
       Garnet::UI.build(root, @family, text_size: 13_f32) do |gui|
@@ -1815,8 +1815,8 @@ module KinoPlayer
     EQ_BAND_LABELS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     private def build_eq_panel!(root : Garnet::Entity) : Nil
-      panel_bg = Garnet::Color.new(0.04_f32, 0.05_f32, 0.07_f32, 0.42_f32)
-      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32))
+      panel_bg = Garnet::Color.new(0.06_f32, 0.07_f32, 0.09_f32, 0.84_f32)
+      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
       hdr_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.10_f32))
       chip_box = Garnet::UI::BoxStyle.new(
         fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.08_f32),
