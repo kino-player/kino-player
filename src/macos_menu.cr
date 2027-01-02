@@ -35,11 +35,11 @@ module KinoPlayer
       ReplayGainOff
       ReplayGainTrack
       ReplayGainAlbum
-      ToggleGapless
-      CrossfadeOff
-      Crossfade2s
-      Crossfade4s
-      Crossfade6s
+      TransitionOff
+      TransitionGapless
+      TransitionCrossfade2s
+      TransitionCrossfade4s
+      TransitionCrossfade6s
       Speed050
       Speed075
       Speed100
@@ -260,11 +260,11 @@ module KinoPlayer
           add_handler.call("rgOff:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainOff) })
           add_handler.call("rgTrack:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainTrack) })
           add_handler.call("rgAlbum:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainAlbum) })
-          add_handler.call("toggleGapless:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ToggleGapless) })
-          add_handler.call("xfadeOff:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::CrossfadeOff) })
-          add_handler.call("xfade2s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade2s) })
-          add_handler.call("xfade4s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade4s) })
-          add_handler.call("xfade6s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade6s) })
+          add_handler.call("transOff:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::TransitionOff) })
+          add_handler.call("transGapless:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::TransitionGapless) })
+          add_handler.call("transXfade2s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::TransitionCrossfade2s) })
+          add_handler.call("transXfade4s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::TransitionCrossfade4s) })
+          add_handler.call("transXfade6s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::TransitionCrossfade6s) })
           add_handler.call("speed050:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed050) })
           add_handler.call("speed075:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed075) })
           add_handler.call("speed100:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed100) })
@@ -374,15 +374,15 @@ module KinoPlayer
         msg_void_id(rg_item, LibObjC.register_name("setSubmenu:"), rg_menu)
 
         add_separator(audio_menu)
-        add_item(audio_menu, "Toggle Gapless Playback", "toggleGapless:", "", target: @@target)
 
-        xfade_item = add_item(audio_menu, "Crossfade", nil)
-        xfade_menu = make_menu("Crossfade")
-        add_item(xfade_menu, "Off", "xfadeOff:", "", target: @@target)
-        add_item(xfade_menu, "2 Seconds", "xfade2s:", "", target: @@target)
-        add_item(xfade_menu, "4 Seconds", "xfade4s:", "", target: @@target)
-        add_item(xfade_menu, "6 Seconds", "xfade6s:", "", target: @@target)
-        msg_void_id(xfade_item, LibObjC.register_name("setSubmenu:"), xfade_menu)
+        trans_item = add_item(audio_menu, "Crossfade", nil)
+        trans_menu = make_menu("Crossfade")
+        add_item(trans_menu, "Off", "transOff:", "", target: @@target)
+        add_item(trans_menu, "0s (Gapless)", "transGapless:", "", target: @@target)
+        add_item(trans_menu, "2s", "transXfade2s:", "", target: @@target)
+        add_item(trans_menu, "4s", "transXfade4s:", "", target: @@target)
+        add_item(trans_menu, "6s", "transXfade6s:", "", target: @@target)
+        msg_void_id(trans_item, LibObjC.register_name("setSubmenu:"), trans_menu)
 
         msg_void_id(audio_menu_item, LibObjC.register_name("setSubmenu:"), audio_menu)
 

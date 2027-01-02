@@ -1468,18 +1468,22 @@ module KinoPlayer
           @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Track }
         in .replay_gain_album?
           @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Album }
-        in .toggle_gapless?
-          @audio_output.try { |ao| ao.gapless = !ao.gapless? }
-        in .crossfade_off? then @audio_output.try { |ao| ao.crossfade_seconds = 0.0 }
-        in .crossfade2s?   then @audio_output.try { |ao| ao.crossfade_seconds = 2.0 }
-        in .crossfade4s?   then @audio_output.try { |ao| ao.crossfade_seconds = 4.0 }
-        in .crossfade6s?   then @audio_output.try { |ao| ao.crossfade_seconds = 6.0 }
-        in .speed050?      then set_playback_speed(0.5)
-        in .speed075?      then set_playback_speed(0.75)
-        in .speed100?      then set_playback_speed(1.0)
-        in .speed125?      then set_playback_speed(1.25)
-        in .speed150?      then set_playback_speed(1.5)
-        in .speed200?      then set_playback_speed(2.0)
+        in .transition_off?
+          @audio_output.try { |ao| ao.gapless = false; ao.crossfade_seconds = 0.0 }
+        in .transition_gapless?
+          @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 0.0 }
+        in .transition_crossfade2s?
+          @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 2.0 }
+        in .transition_crossfade4s?
+          @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 4.0 }
+        in .transition_crossfade6s?
+          @audio_output.try { |ao| ao.gapless = true; ao.crossfade_seconds = 6.0 }
+        in .speed050? then set_playback_speed(0.5)
+        in .speed075? then set_playback_speed(0.75)
+        in .speed100? then set_playback_speed(1.0)
+        in .speed125? then set_playback_speed(1.25)
+        in .speed150? then set_playback_speed(1.5)
+        in .speed200? then set_playback_speed(2.0)
         in .prev_chapter?
           @session.try(&.prev_chapter)
           @overlay.wake
@@ -1800,74 +1804,95 @@ module KinoPlayer
     EQ_BAND_LABELS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
     private def build_eq_panel!(root : Garnet::Entity) : Nil
-      eq_bg = Garnet::Color.new(0.06_f32, 0.08_f32, 0.12_f32, 0.94_f32)
-      eq_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
-      eq_box = Garnet::UI::BoxStyle.new(fill: eq_bg, radius: 12_f32, border: eq_border)
+      panel_bg = Garnet::Color.new(0.07_f32, 0.08_f32, 0.11_f32, 0.96_f32)
+      panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
+      hdr_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.10_f32))
+      eq_box = Garnet::UI::BoxStyle.new(fill: panel_bg, radius: 10_f32, border: panel_border)
       chip_box = Garnet::UI::BoxStyle.new(
-        fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.09_f32),
+        fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.08_f32),
         radius: 6_f32,
         border: Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32)),
       )
 
       root_builder = Garnet::UI::Builder.new(root, @family, text_size: 12_f32, text_color: Garnet::Color::WHITE)
-      panel = root_builder.column(width: 304_f32, padding: 12_f32, gap: 6_f32, box: eq_box) do |builder|
-        # Header: title + preset cycle + On/Off + Reset
-        builder.row(gap: 6_f32, align: :center) do |hdr|
-          hdr.label("10-Band EQ", size: 13_f32, color: Garnet::Color::WHITE)
+      panel = root_builder.column(width: PLAYLIST_PANEL_WIDTH, padding: 0_f32, gap: 0_f32, box: eq_box) do |builder|
+        # Header bar matching the playlist panel (38pt height + bottom divider + "×" close button)
+        builder.row(
+          height: 38_f32,
+          padding: 10_f32,
+          gap: 6_f32,
+          align: :center,
+          box: Garnet::UI::BoxStyle.new(bottom: hdr_border),
+        ) do |hdr|
+          hdr.label("Equalizer", size: 13_f32, color: Garnet::Color::WHITE)
           hdr.spacer
-
-          preset_btn = hdr.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+          hdr.button("×", width: 22_f32, height: 22_f32, size: 12_f32) do |event|
             event.defer do
-              cycle_eq_preset
-              @overlay.wake
-              nil
-            end
-          end
-          p_lbl = Garnet::UI::Builder.new(preset_btn, @family, text_size: 11_f32, text_color: ACTIVE_ACCENT).label("Flat", size: 11_f32, color: ACTIVE_ACCENT)
-          @eq_preset_label = p_lbl
-
-          bypass_btn = hdr.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
-            event.defer do
-              toggle_eq_bypass
-              @overlay.wake
-              nil
-            end
-          end
-          b_lbl = Garnet::UI::Builder.new(bypass_btn, @family, text_size: 11_f32, text_color: Garnet::Color::WHITE).label("On", size: 11_f32, color: Garnet::Color::WHITE)
-          @eq_bypass_label = b_lbl
-
-          hdr.button("Reset", height: 24_f32, padding: 5_f32, box: chip_box) do |event|
-            event.defer do
-              reset_eq
+              toggle_eq_panel if @eq_open
               @overlay.wake
               nil
             end
           end
         end
 
-        # Preamp row
-        builder.row(gap: 8_f32, align: :center) do |r|
-          r.label("Pre", size: 11_f32, width: 34_f32, color: DIM_ICON)
-          @eq_preamp_slider = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
-          @eq_preamp_label = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
-        end
+        # Body: preset/bypass/reset controls + Preamp + 10 ISO bands
+        builder.column(padding: 12_f32, gap: 6_f32) do |body|
+          body.row(gap: 6_f32, align: :center) do |bar|
+            preset_btn = bar.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+              event.defer do
+                cycle_eq_preset
+                @overlay.wake
+                nil
+              end
+            end
+            p_lbl = Garnet::UI::Builder.new(preset_btn, @family, text_size: 11_f32, text_color: ACTIVE_ACCENT).label("Flat", size: 11_f32, color: ACTIVE_ACCENT)
+            @eq_preset_label = p_lbl
 
-        # 10 ISO band rows
-        @eq_band_sliders.clear
-        @eq_band_labels.clear
-        10.times do |band|
-          builder.row(gap: 8_f32, align: :center) do |r|
-            r.label(EQ_BAND_LABELS[band], size: 11_f32, width: 34_f32, color: DIM_ICON)
-            sl = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
-            lbl = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
-            @eq_band_sliders << sl
-            @eq_band_labels << lbl
+            bar.spacer
+
+            bypass_btn = bar.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+              event.defer do
+                toggle_eq_bypass
+                @overlay.wake
+                nil
+              end
+            end
+            b_lbl = Garnet::UI::Builder.new(bypass_btn, @family, text_size: 11_f32, text_color: Garnet::Color::WHITE).label("On", size: 11_f32, color: Garnet::Color::WHITE)
+            @eq_bypass_label = b_lbl
+
+            bar.button("Reset", height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+              event.defer do
+                reset_eq
+                @overlay.wake
+                nil
+              end
+            end
+          end
+
+          # Preamp row
+          body.row(gap: 8_f32, align: :center) do |r|
+            r.label("Pre", size: 11_f32, width: 34_f32, color: DIM_ICON)
+            @eq_preamp_slider = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
+            @eq_preamp_label = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
+          end
+
+          # 10 ISO band rows
+          @eq_band_sliders.clear
+          @eq_band_labels.clear
+          10.times do |band|
+            body.row(gap: 8_f32, align: :center) do |r|
+              r.label(EQ_BAND_LABELS[band], size: 11_f32, width: 34_f32, color: DIM_ICON)
+              sl = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
+              lbl = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
+              @eq_band_sliders << sl
+              @eq_band_labels << lbl
+            end
           end
         end
       end
 
       if style = panel[Garnet::UI::Style]?
-        panel << style.with_layout(style.layout.with_position(x: 956_f32, y: 240_f32))
+        panel << style.with_layout(style.layout.with_position(x: 960_f32, y: 210_f32))
       end
       panel << Garnet::UI::Shown.new(false)
       @eq_panel = panel
@@ -1877,8 +1902,8 @@ module KinoPlayer
       @eq_open = !@eq_open
       if panel = @eq_panel
         stage_w = @last_video_area_width > 0_f32 ? @last_video_area_width : @last_screen_width
-        px = {stage_w - 324_f32, 16_f32}.max
-        py = {@last_screen_height - BAR_HEIGHT - 348_f32, 48_f32}.max
+        px = {stage_w - PLAYLIST_PANEL_WIDTH - 20_f32, 16_f32}.max
+        py = {@last_screen_height - BAR_HEIGHT - 386_f32, 48_f32}.max
         if style = panel[Garnet::UI::Style]?
           panel << style.with_layout(style.layout.with_position(x: px, y: py))
         end
