@@ -212,5 +212,18 @@ module KinoPlayer
       p.close
       p.round_rect(16.7_f32, 5_f32, 2.8_f32, 14_f32, 1_f32)
     end
+
+    # Equalizer icon: three vertical fader tracks with knobs.
+    EQUALIZER = Garnet::Vector::Path.build do |p|
+      # Left fader
+      p.round_rect(4.5_f32, 4_f32, 2.2_f32, 16_f32, 1.1_f32)
+      p.round_rect(3_f32, 7_f32, 5.2_f32, 3_f32, 1.2_f32)
+      # Middle fader
+      p.round_rect(10.9_f32, 4_f32, 2.2_f32, 16_f32, 1.1_f32)
+      p.round_rect(9.4_f32, 13.5_f32, 5.2_f32, 3_f32, 1.2_f32)
+      # Right fader
+      p.round_rect(17.3_f32, 4_f32, 2.2_f32, 16_f32, 1.1_f32)
+      p.round_rect(15.8_f32, 9.5_f32, 5.2_f32, 3_f32, 1.2_f32)
+    end
   end
 end

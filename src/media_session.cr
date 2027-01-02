@@ -47,6 +47,10 @@ module KinoPlayer
     getter? ended : Bool = false
     getter volume : Float32 = 0.85_f32
     getter? muted : Bool = false
+    getter playback_speed : Float64 = 1.0
+    getter chapters : Array(Kino::Metadata::Chapter) = [] of Kino::Metadata::Chapter
+    getter replay_gain : Kino::Metadata::ReplayGain? = nil
+    getter? retro_subsongs : Bool = false
     getter analyzer : Milkdrop::AudioAnalyzer = Milkdrop::AudioAnalyzer.new
 
     # Configurable output resolution for video and subtitles
@@ -63,6 +67,8 @@ module KinoPlayer
     @video_io : File? = nil
     @audio_io : File? = nil
     @audio_decoder : Kino::Audio::Decoder? = nil
+    @retro_decoder : (Kino::NSF::Decoder | Kino::SID::Decoder | Kino::VGM::Decoder | Kino::SPC::Decoder)? = nil
+    @speed_buf : Slice(Float32) = Slice(Float32).new(16_384, 0.0_f32)
     @audio_mutex = Mutex.new
     @audio_duration : Float64 = 0.0
     @audio_eof : Bool = false
@@ -116,6 +122,13 @@ module KinoPlayer
 
       @audio_tracks = discover_audio_tracks(@path)
       @subtitle_tracks = discover_subtitle_tracks(@path, external_subtitle_path)
+
+      begin
+        meta = Kino::Metadata.read(@path)
+        @chapters = meta.chapters
+        @replay_gain = meta.replay_gain.empty? ? nil : meta.replay_gain
+      rescue
+      end
 
       if @audio_tracks.empty? && @audio_only
         codec_label = ext.lstrip('.').upcase
@@ -179,6 +192,54 @@ module KinoPlayer
       @muted = !@muted
     end
 
+    def playback_speed=(value : Float64) : Float64
+      @playback_speed = value.clamp(0.25, 4.0)
+    end
+
+    def current_chapter : Kino::Metadata::Chapter?
+      return nil if @chapters.empty?
+      found : Kino::Metadata::Chapter? = nil
+      @chapters.each do |ch|
+        break if ch.start_time > @current_time + 0.05
+        found = ch
+      end
+      found
+    end
+
+    def prev_chapter : Bool
+      return false if @chapters.empty?
+      idx = -1
+      @chapters.each_with_index do |ch, i|
+        idx = i if ch.start_time <= @current_time - 1.5
+      end
+      return false if idx < 0
+      seek(@chapters[idx].start_time)
+      true
+    end
+
+    def next_chapter : Bool
+      return false if @chapters.empty?
+      @chapters.each do |ch|
+        if ch.start_time > @current_time + 0.25
+          seek(ch.start_time)
+          return true
+        end
+      end
+      false
+    end
+
+    def prev_subsong : Bool
+      return false unless @retro_subsongs && @audio_tracks.size > 1
+      nxt = (@selected_audio_index - 1) % @audio_tracks.size
+      select_audio_track(nxt)
+    end
+
+    def next_subsong : Bool
+      return false unless @retro_subsongs && @audio_tracks.size > 1
+      nxt = (@selected_audio_index + 1) % @audio_tracks.size
+      select_audio_track(nxt)
+    end
+
     def play : Nil
       if @ended
         seek(0.0)
@@ -219,7 +280,13 @@ module KinoPlayer
       end
 
       @audio_mutex.synchronize do
-        if dec = @audio_decoder
+        if rdec = @retro_decoder
+          target_frame = (target * AUDIO_SAMPLE_RATE.to_f64).round.to_i64
+          begin
+            rdec.seek(target_frame)
+          rescue
+          end
+        elsif dec = @audio_decoder
           target_frame = (target * AUDIO_SAMPLE_RATE.to_f64).round.to_i64
           begin
             dec.seek(target_frame)
@@ -233,12 +300,43 @@ module KinoPlayer
 
     def select_audio_track(index : Int32) : Bool
       return false if index < 0 || index >= @audio_tracks.size
-      return true if index == @selected_audio_index && @audio_decoder
+      return true if index == @selected_audio_index && (@audio_decoder || @retro_decoder)
 
       @audio_mutex.synchronize do
+        if @retro_subsongs
+          if rdec = @retro_decoder
+            rdec.select_track(index)
+            @selected_audio_index = index
+            @current_time = 0.0
+            @audio_eof = false
+            @ended = false
+            return true
+          end
+          ext = File.extname(@path).downcase
+          begin
+            rdec = case ext
+                   when ".nsf", ".nsfe" then Kino::NSF::Decoder.from_file(@path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".sid"          then Kino::SID::Decoder.from_file(@path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".vgm", ".vgz"  then Kino::VGM::Decoder.from_file(@path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".spc"          then Kino::SPC::Decoder.from_file(@path, sample_rate: AUDIO_SAMPLE_RATE)
+                   else                      nil
+                   end
+            if rdec
+              rdec.select_track(index)
+              @retro_decoder = rdec
+              @audio_duration = rdec.duration if rdec.duration > 0.0
+              @selected_audio_index = index
+              @audio_eof = false
+              return true
+            end
+          rescue
+          end
+        end
+
         @audio_io.try(&.close)
         @audio_io = nil
         @audio_decoder = nil
+        @retro_decoder = nil
 
         io = File.open(@path, "rb")
         begin
@@ -313,7 +411,7 @@ module KinoPlayer
     def advance(dt : Float64) : Bool
       return false if dt < 0.0 || !@playing
 
-      @current_time += dt
+      @current_time += dt * @playback_speed
       dur = duration
       if (dur > 0.0 && @current_time >= dur) || (@audio_only && @audio_eof)
         @current_time = dur if dur > 0.0
@@ -333,15 +431,33 @@ module KinoPlayer
       return 0 unless @playing
 
       gain = effective_volume
+      speed = @playback_speed
       frames = @audio_mutex.synchronize do
-        dec = @audio_decoder
-        return 0 unless dec
-        begin
-          got = dec.read(output)
-          @audio_eof = true if got == 0
-          got
-        rescue
-          0
+        if (speed - 1.0).abs <= 1e-3
+          read_raw_audio_locked(output)
+        else
+          out_frames = output.size // AUDIO_CHANNELS
+          in_frames = {(out_frames.to_f64 * speed).ceil.to_i, 1}.max
+          needed = in_frames * AUDIO_CHANNELS
+          @speed_buf = Slice(Float32).new(needed, 0.0_f32) if @speed_buf.size < needed
+          got_in = read_raw_audio_locked(@speed_buf[0, needed])
+          if got_in <= 0
+            0
+          else
+            produced = {(got_in.to_f64 / speed).floor.to_i, out_frames}.min
+            produced = 1 if produced == 0 && got_in > 0
+            produced.times do |f|
+              src_pos = f.to_f64 * speed
+              i0 = src_pos.to_i.clamp(0, got_in - 1)
+              i1 = {i0 + 1, got_in - 1}.min
+              frac = (src_pos - i0).to_f32
+              l = @speed_buf[i0 * 2] * (1.0_f32 - frac) + @speed_buf[i1 * 2] * frac
+              r = @speed_buf[i0 * 2 + 1] * (1.0_f32 - frac) + @speed_buf[i1 * 2 + 1] * frac
+              output[f * 2] = l
+              output[f * 2 + 1] = r
+            end
+            produced
+          end
         end
       end
 
@@ -356,6 +472,27 @@ module KinoPlayer
       frames
     end
 
+    private def read_raw_audio_locked(output : Slice(Float32)) : Int32
+      if rdec = @retro_decoder
+        begin
+          got = rdec.read(output)
+          @audio_eof = true if got == 0
+          return got
+        rescue
+          return 0
+        end
+      end
+      dec = @audio_decoder
+      return 0 unless dec
+      begin
+        got = dec.read(output)
+        @audio_eof = true if got == 0
+        got
+      rescue
+        0
+      end
+    end
+
     def close : Nil
       return if @closed
       @closed = true
@@ -363,6 +500,7 @@ module KinoPlayer
       @video_io.try(&.close)
       @audio_mutex.synchronize do
         @audio_decoder = nil
+        @retro_decoder = nil
         @audio_io.try(&.close)
         @audio_io = nil
       end
@@ -525,6 +663,28 @@ module KinoPlayer
             end
           end
         rescue
+        end
+      else
+        ext = File.extname(path).downcase
+        if ext.in?(".nsf", ".nsfe", ".sid", ".vgm", ".vgz", ".spc")
+          begin
+            rdec = case ext
+                   when ".nsf", ".nsfe" then Kino::NSF::Decoder.from_file(path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".sid"          then Kino::SID::Decoder.from_file(path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".vgm", ".vgz"  then Kino::VGM::Decoder.from_file(path, sample_rate: AUDIO_SAMPLE_RATE)
+                   when ".spc"          then Kino::SPC::Decoder.from_file(path, sample_rate: AUDIO_SAMPLE_RATE)
+                   else                      nil
+                   end
+            if rdec
+              @retro_subsongs = true
+              count = {rdec.track_count, 1}.max
+              codec_label = ext.lstrip('.').upcase
+              count.times do |i|
+                tracks << AudioTrackOption.new(i, "Subsong #{i + 1} / #{count} [#{codec_label}]", codec_label, "und", 2, AUDIO_SAMPLE_RATE)
+              end
+            end
+          rescue
+          end
         end
       end
 

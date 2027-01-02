@@ -21,6 +21,35 @@ module KinoPlayer
       OpenMilkPreset
       FetchOnlinePreset
       ToggleFullscreen
+      ToggleEqualizer
+      EqPresetFlat
+      EqPresetBassBoost
+      EqPresetVocal
+      EqPresetRock
+      EqPresetElectronic
+      EqPresetClassical
+      EqPresetJazz
+      EqPresetPop
+      EqPresetTrebleBoost
+      EqPresetLoudness
+      ReplayGainOff
+      ReplayGainTrack
+      ReplayGainAlbum
+      ToggleGapless
+      CrossfadeOff
+      Crossfade2s
+      Crossfade4s
+      Crossfade6s
+      Speed050
+      Speed075
+      Speed100
+      Speed125
+      Speed150
+      Speed200
+      PrevChapter
+      NextChapter
+      PrevSubsong
+      NextSubsong
       Quit
     end
 
@@ -217,6 +246,37 @@ module KinoPlayer
           add_handler.call("toggleFullscreen:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) {
             MacMenu.push_action(Action::ToggleFullscreen)
           })
+          add_handler.call("toggleEqualizer:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) {
+            MacMenu.push_action(Action::ToggleEqualizer)
+          })
+          add_handler.call("eqFlat:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetFlat) })
+          add_handler.call("eqBassBoost:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetBassBoost) })
+          add_handler.call("eqVocal:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetVocal) })
+          add_handler.call("eqRock:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetRock) })
+          add_handler.call("eqElectronic:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetElectronic) })
+          add_handler.call("eqClassical:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetClassical) })
+          add_handler.call("eqJazz:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetJazz) })
+          add_handler.call("eqPop:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetPop) })
+          add_handler.call("eqTrebleBoost:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetTrebleBoost) })
+          add_handler.call("eqLoudness:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::EqPresetLoudness) })
+          add_handler.call("rgOff:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainOff) })
+          add_handler.call("rgTrack:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainTrack) })
+          add_handler.call("rgAlbum:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ReplayGainAlbum) })
+          add_handler.call("toggleGapless:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::ToggleGapless) })
+          add_handler.call("xfadeOff:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::CrossfadeOff) })
+          add_handler.call("xfade2s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade2s) })
+          add_handler.call("xfade4s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade4s) })
+          add_handler.call("xfade6s:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Crossfade6s) })
+          add_handler.call("speed050:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed050) })
+          add_handler.call("speed075:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed075) })
+          add_handler.call("speed100:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed100) })
+          add_handler.call("speed125:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed125) })
+          add_handler.call("speed150:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed150) })
+          add_handler.call("speed200:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed200) })
+          add_handler.call("prevChapter:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::PrevChapter) })
+          add_handler.call("nextChapter:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::NextChapter) })
+          add_handler.call("prevSubsong:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::PrevSubsong) })
+          add_handler.call("nextSubsong:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::NextSubsong) })
           add_handler.call("quitPlayer:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) {
             MacMenu.push_action(Action::Quit)
           })
@@ -264,8 +324,22 @@ module KinoPlayer
         add_item(play_menu, "Play / Pause", "togglePlayPause:", " ", modifiers: 0_u64, target: @@target)
         add_item(play_menu, "Previous Track", "prevTrack:", "", target: @@target)
         add_item(play_menu, "Next Track", "nextTrack:", "", target: @@target)
+        add_item(play_menu, "Previous Chapter", "prevChapter:", "", target: @@target)
+        add_item(play_menu, "Next Chapter", "nextChapter:", "", target: @@target)
+        add_item(play_menu, "Previous Subsong", "prevSubsong:", "", target: @@target)
+        add_item(play_menu, "Next Subsong", "nextSubsong:", "", target: @@target)
         add_item(play_menu, "Rewind 10 Seconds", "seekBackward:", "[", modifiers: cmd_mask, target: @@target)
         add_item(play_menu, "Forward 10 Seconds", "seekForward:", "]", modifiers: cmd_mask, target: @@target)
+        add_separator(play_menu)
+        speed_item = add_item(play_menu, "Playback Speed", nil)
+        speed_menu = make_menu("Playback Speed")
+        add_item(speed_menu, "0.5×", "speed050:", "", target: @@target)
+        add_item(speed_menu, "0.75×", "speed075:", "", target: @@target)
+        add_item(speed_menu, "1.0× (Normal)", "speed100:", "", target: @@target)
+        add_item(speed_menu, "1.25×", "speed125:", "", target: @@target)
+        add_item(speed_menu, "1.5×", "speed150:", "", target: @@target)
+        add_item(speed_menu, "2.0×", "speed200:", "", target: @@target)
+        msg_void_id(speed_item, LibObjC.register_name("setSubmenu:"), speed_menu)
         add_separator(play_menu)
         add_item(play_menu, "Toggle Shuffle", "toggleShuffle:", "", target: @@target)
         add_item(play_menu, "Cycle Repeat (Off / All / One)", "cycleRepeat:", "r", modifiers: cmd_mask, target: @@target)
@@ -276,6 +350,47 @@ module KinoPlayer
         add_item(play_menu, "Fetch Random Online .milk Preset", "fetchOnlinePreset:", "v", modifiers: shift_cmd_mask, target: @@target)
         add_item(play_menu, "Toggle Fullscreen", "toggleFullscreen:", "f", modifiers: cmd_mask, target: @@target)
         msg_void_id(play_menu_item, LibObjC.register_name("setSubmenu:"), play_menu)
+
+        # Audio menu (Equalizer, ReplayGain, Gapless, Crossfade)
+        audio_menu_item = add_item(main_menu, "Audio", nil)
+        audio_menu = make_menu("Audio")
+        add_item(audio_menu, "Equalizer…", "toggleEqualizer:", "e", modifiers: cmd_mask, target: @@target)
+
+        eq_preset_item = add_item(audio_menu, "EQ Preset", nil)
+        eq_preset_menu = make_menu("EQ Preset")
+        add_item(eq_preset_menu, "Flat", "eqFlat:", "", target: @@target)
+        add_item(eq_preset_menu, "Bass Boost", "eqBassBoost:", "", target: @@target)
+        add_item(eq_preset_menu, "Vocal", "eqVocal:", "", target: @@target)
+        add_item(eq_preset_menu, "Rock", "eqRock:", "", target: @@target)
+        add_item(eq_preset_menu, "Electronic", "eqElectronic:", "", target: @@target)
+        add_item(eq_preset_menu, "Classical", "eqClassical:", "", target: @@target)
+        add_item(eq_preset_menu, "Jazz", "eqJazz:", "", target: @@target)
+        add_item(eq_preset_menu, "Pop", "eqPop:", "", target: @@target)
+        add_item(eq_preset_menu, "Treble Boost", "eqTrebleBoost:", "", target: @@target)
+        add_item(eq_preset_menu, "Loudness", "eqLoudness:", "", target: @@target)
+        msg_void_id(eq_preset_item, LibObjC.register_name("setSubmenu:"), eq_preset_menu)
+
+        add_separator(audio_menu)
+
+        rg_item = add_item(audio_menu, "ReplayGain", nil)
+        rg_menu = make_menu("ReplayGain")
+        add_item(rg_menu, "Off", "rgOff:", "", target: @@target)
+        add_item(rg_menu, "Track", "rgTrack:", "", target: @@target)
+        add_item(rg_menu, "Album", "rgAlbum:", "", target: @@target)
+        msg_void_id(rg_item, LibObjC.register_name("setSubmenu:"), rg_menu)
+
+        add_separator(audio_menu)
+        add_item(audio_menu, "Toggle Gapless Playback", "toggleGapless:", "", target: @@target)
+
+        xfade_item = add_item(audio_menu, "Crossfade", nil)
+        xfade_menu = make_menu("Crossfade")
+        add_item(xfade_menu, "Off", "xfadeOff:", "", target: @@target)
+        add_item(xfade_menu, "2 Seconds", "xfade2s:", "", target: @@target)
+        add_item(xfade_menu, "4 Seconds", "xfade4s:", "", target: @@target)
+        add_item(xfade_menu, "6 Seconds", "xfade6s:", "", target: @@target)
+        msg_void_id(xfade_item, LibObjC.register_name("setSubmenu:"), xfade_menu)
+
+        msg_void_id(audio_menu_item, LibObjC.register_name("setSubmenu:"), audio_menu)
 
         msg_void_id(app, LibObjC.register_name("setMainMenu:"), main_menu)
       end

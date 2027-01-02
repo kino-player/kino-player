@@ -123,6 +123,23 @@ module KinoPlayer
     @playlist_button : Garnet::Entity? = nil
     @scrubber : Garnet::Entity? = nil
     @volume_slider : Garnet::Entity? = nil
+    @eq_button : Garnet::Entity? = nil
+    @eq_panel : Garnet::Entity? = nil
+    @eq_open : Bool = false
+    @eq_preset_index : Int32 = 0
+    @eq_preset_label : Garnet::Entity? = nil
+    @eq_bypass_label : Garnet::Entity? = nil
+    @eq_preamp_slider : Garnet::Entity? = nil
+    @eq_preamp_label : Garnet::Entity? = nil
+    @eq_band_sliders = [] of Garnet::Entity
+    @eq_band_labels = [] of Garnet::Entity
+    @last_eq_preamp : Float32 = 0_f32
+    @last_eq_bands = Array(Float32).new(10, 0_f32)
+    @last_eq_icon_active : Bool = false
+    @playback_speed : Float64 = 1.0
+    @last_chapter_title : String = ""
+    @prequeued_playlist_idx : Int32? = nil
+    @prequeued_session : MediaSession? = nil
     @audio_button : Garnet::Entity? = nil
     @subtitle_button : Garnet::Entity? = nil
     @audio_popup : Garnet::Entity? = nil
@@ -400,7 +417,9 @@ module KinoPlayer
       )
       new_session.volume = prev_vol
       new_session.toggle_mute if prev_muted && !new_session.muted?
+      new_session.playback_speed = @playback_speed
 
+      clear_prequeued_session!
       old = @session
       @session = new_session
       @audio_output.try { |ao| ao.session = new_session }
@@ -633,6 +652,17 @@ module KinoPlayer
                 height: 22_f32,
               )
 
+              # Equalizer popover toggle button
+              eq_btn = row.button(nil, width: 32_f32, height: 32_f32, padding: 7_f32, box: icon_btn_box) do |event|
+                event.defer do
+                  toggle_eq_panel
+                  @overlay.wake
+                  nil
+                end
+              end
+              eq_btn << Garnet::UI::Icon.new(Icons::EQUALIZER, DIM_ICON)
+              @eq_button = eq_btn
+
               # Audio track dropdown button
               audio_btn = row.button(nil, width: 32_f32, height: 32_f32, padding: 7_f32, box: icon_btn_box)
               audio_btn << Garnet::UI::Icon.new(Icons::AUDIO_TRACK, Garnet::Color::WHITE)
@@ -716,6 +746,7 @@ module KinoPlayer
       end
 
       @ui_root = root
+      build_eq_panel!(root)
       rebuild_track_menus!
 
       bar_entity = bar || raise "Overlay bar was not created"
@@ -799,7 +830,10 @@ module KinoPlayer
       if s = @session
         was_ended = s.ended?
         s.advance(dt)
-        if !was_ended && s.ended?
+        maybe_prequeue_next_track(s)
+        if promoted = @audio_output.try(&.take_promoted_session)
+          promote_prequeued_session!(promoted)
+        elsif !was_ended && s.ended?
           handle_track_ended(s)
         end
         if cur = @session
@@ -1415,6 +1449,49 @@ module KinoPlayer
             window.mode = window.mode.windowed? ? Garnet::App::Window::Mode::Borderless : Garnet::App::Window::Mode::Windowed
           end
           @overlay.wake
+        in .toggle_equalizer?
+          toggle_eq_panel
+          @overlay.wake
+        in .eq_preset_flat?         then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Flat)
+        in .eq_preset_bass_boost?   then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::BassBoost)
+        in .eq_preset_vocal?        then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Vocal)
+        in .eq_preset_rock?         then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Rock)
+        in .eq_preset_electronic?   then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Electronic)
+        in .eq_preset_classical?    then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Classical)
+        in .eq_preset_jazz?         then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Jazz)
+        in .eq_preset_pop?          then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Pop)
+        in .eq_preset_treble_boost? then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::TrebleBoost)
+        in .eq_preset_loudness?     then apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Loudness)
+        in .replay_gain_off?
+          @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Off }
+        in .replay_gain_track?
+          @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Track }
+        in .replay_gain_album?
+          @audio_output.try { |ao| ao.replay_gain.mode = Kino::DSP::ReplayGain::Mode::Album }
+        in .toggle_gapless?
+          @audio_output.try { |ao| ao.gapless = !ao.gapless? }
+        in .crossfade_off? then @audio_output.try { |ao| ao.crossfade_seconds = 0.0 }
+        in .crossfade2s?   then @audio_output.try { |ao| ao.crossfade_seconds = 2.0 }
+        in .crossfade4s?   then @audio_output.try { |ao| ao.crossfade_seconds = 4.0 }
+        in .crossfade6s?   then @audio_output.try { |ao| ao.crossfade_seconds = 6.0 }
+        in .speed050?      then set_playback_speed(0.5)
+        in .speed075?      then set_playback_speed(0.75)
+        in .speed100?      then set_playback_speed(1.0)
+        in .speed125?      then set_playback_speed(1.25)
+        in .speed150?      then set_playback_speed(1.5)
+        in .speed200?      then set_playback_speed(2.0)
+        in .prev_chapter?
+          @session.try(&.prev_chapter)
+          @overlay.wake
+        in .next_chapter?
+          @session.try(&.next_chapter)
+          @overlay.wake
+        in .prev_subsong?
+          @session.try(&.prev_subsong)
+          @overlay.wake
+        in .next_subsong?
+          @session.try(&.next_subsong)
+          @overlay.wake
         in .quit?
           world.exit
         end
@@ -1453,6 +1530,18 @@ module KinoPlayer
         @overlay.wake
       elsif kb.pressed?(Garnet::Input::Key::L)
         toggle_playlist_panel
+      elsif kb.pressed?(Garnet::Input::Key::E)
+        toggle_eq_panel
+        @overlay.wake
+      elsif kb.pressed?(Garnet::Input::Key::LeftBracket)
+        set_playback_speed((@playback_speed - 0.25).clamp(0.5, 2.0))
+        @overlay.wake
+      elsif kb.pressed?(Garnet::Input::Key::RightBracket)
+        set_playback_speed((@playback_speed + 0.25).clamp(0.5, 2.0))
+        @overlay.wake
+      elsif kb.pressed?(Garnet::Input::Key::C)
+        @session.try(&.next_chapter)
+        @overlay.wake
       elsif kb.pressed?(Garnet::Input::Key::F)
         if window = world.resource?(Garnet::App::Window)
           window.mode = window.mode.windowed? ? Garnet::App::Window::Mode::Borderless : Garnet::App::Window::Mode::Windowed
@@ -1461,6 +1550,8 @@ module KinoPlayer
       elsif kb.pressed?(Garnet::Input::Key::Escape)
         if @context_menu_popup
           dismiss_context_menu!
+        elsif @eq_open
+          toggle_eq_panel
         elsif window = world.resource?(Garnet::App::Window)
           if !window.mode.windowed?
             window.mode = Garnet::App::Window::Mode::Windowed
@@ -1493,6 +1584,8 @@ module KinoPlayer
           end
         end
       end
+
+      sync_eq_from_ui if @eq_open
     end
 
     private def sync_ui_from_session : Nil
@@ -1556,6 +1649,19 @@ module KinoPlayer
           btn << Garnet::UI::Icon.new(Icons::PLAYLIST, @last_playlist_icon ? ACTIVE_ACCENT : DIM_ICON)
         end
       end
+
+      eq_active = @eq_open || (@audio_output.try { |ao| !ao.eq.bypassed? && (ao.eq.preamp_db.abs > 0.1 || ao.eq.gains_db.any? { |g| g.abs > 0.1 }) } || false)
+      if eq_active != @last_eq_icon_active
+        @last_eq_icon_active = eq_active
+        @eq_button.try { |btn| btn << Garnet::UI::Icon.new(Icons::EQUALIZER, eq_active ? ACTIVE_ACCENT : DIM_ICON) }
+      end
+
+      # Reflect active chapter or non-1x speed in the titlebar when present
+      ch_title = s.try(&.current_chapter).try(&.title) || ""
+      if ch_title != @last_chapter_title
+        @last_chapter_title = ch_title
+        refresh_title_label!
+      end
     end
 
     private def update_overlay_visibility(world : Garnet::World, dt : Float64) : Nil
@@ -1566,7 +1672,7 @@ module KinoPlayer
       screen_h = screen ? screen.height : 720_f32
 
       pointer_over_bar = my >= (screen_h - BAR_HEIGHT - 24_f32) && my >= 0_f32
-      dropdown_open = any_popover_open?
+      dropdown_open = any_popover_open? || @eq_open
       is_playing = @session.try(&.playing?) || false
 
       visible = @overlay.update(
@@ -1680,6 +1786,331 @@ module KinoPlayer
         end
         queue.submit(drawing, Garnet::Scene::RenderQueue::UI - 10)
       end
+
+      draw_chapter_ticks(queue)
+    end
+
+    EQ_PRESETS = [
+      Kino::DSP::GraphicEQ::Preset::Flat,
+      Kino::DSP::GraphicEQ::Preset::BassBoost,
+      Kino::DSP::GraphicEQ::Preset::Vocal,
+      Kino::DSP::GraphicEQ::Preset::Rock,
+      Kino::DSP::GraphicEQ::Preset::Electronic,
+      Kino::DSP::GraphicEQ::Preset::Classical,
+      Kino::DSP::GraphicEQ::Preset::Jazz,
+      Kino::DSP::GraphicEQ::Preset::Pop,
+      Kino::DSP::GraphicEQ::Preset::TrebleBoost,
+      Kino::DSP::GraphicEQ::Preset::Loudness,
+    ]
+
+    EQ_BAND_LABELS = ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
+
+    private def build_eq_panel!(root : Garnet::Entity) : Nil
+      eq_bg = Garnet::Color.new(0.06_f32, 0.08_f32, 0.12_f32, 0.94_f32)
+      eq_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
+      eq_box = Garnet::UI::BoxStyle.new(fill: eq_bg, radius: 12_f32, border: eq_border)
+      chip_box = Garnet::UI::BoxStyle.new(
+        fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.09_f32),
+        radius: 6_f32,
+        border: Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.12_f32)),
+      )
+
+      root_builder = Garnet::UI::Builder.new(root, @family, text_size: 12_f32, text_color: Garnet::Color::WHITE)
+      panel = root_builder.column(width: 304_f32, padding: 12_f32, gap: 6_f32, box: eq_box) do |builder|
+        # Header: title + preset cycle + On/Off + Reset
+        builder.row(gap: 6_f32, align: :center) do |hdr|
+          hdr.label("10-Band EQ", size: 13_f32, color: Garnet::Color::WHITE)
+          hdr.spacer
+
+          preset_btn = hdr.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+            event.defer do
+              cycle_eq_preset
+              @overlay.wake
+              nil
+            end
+          end
+          p_lbl = Garnet::UI::Builder.new(preset_btn, @family, text_size: 11_f32, text_color: ACTIVE_ACCENT).label("Flat", size: 11_f32, color: ACTIVE_ACCENT)
+          @eq_preset_label = p_lbl
+
+          bypass_btn = hdr.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+            event.defer do
+              toggle_eq_bypass
+              @overlay.wake
+              nil
+            end
+          end
+          b_lbl = Garnet::UI::Builder.new(bypass_btn, @family, text_size: 11_f32, text_color: Garnet::Color::WHITE).label("On", size: 11_f32, color: Garnet::Color::WHITE)
+          @eq_bypass_label = b_lbl
+
+          hdr.button("Reset", height: 24_f32, padding: 5_f32, box: chip_box) do |event|
+            event.defer do
+              reset_eq
+              @overlay.wake
+              nil
+            end
+          end
+        end
+
+        # Preamp row
+        builder.row(gap: 8_f32, align: :center) do |r|
+          r.label("Pre", size: 11_f32, width: 34_f32, color: DIM_ICON)
+          @eq_preamp_slider = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
+          @eq_preamp_label = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
+        end
+
+        # 10 ISO band rows
+        @eq_band_sliders.clear
+        @eq_band_labels.clear
+        10.times do |band|
+          builder.row(gap: 8_f32, align: :center) do |r|
+            r.label(EQ_BAND_LABELS[band], size: 11_f32, width: 34_f32, color: DIM_ICON)
+            sl = r.slider(0_f32, minimum: -12_f32, maximum: 12_f32, step: 0.5_f32, grow: 1, height: 18_f32)
+            lbl = r.label(" 0.0 dB", size: 11_f32, width: 48_f32, color: DIM_ICON)
+            @eq_band_sliders << sl
+            @eq_band_labels << lbl
+          end
+        end
+      end
+
+      if style = panel[Garnet::UI::Style]?
+        panel << style.with_layout(style.layout.with_position(x: 956_f32, y: 240_f32))
+      end
+      panel << Garnet::UI::Shown.new(false)
+      @eq_panel = panel
+    end
+
+    def toggle_eq_panel : Bool
+      @eq_open = !@eq_open
+      if panel = @eq_panel
+        stage_w = @last_video_area_width > 0_f32 ? @last_video_area_width : @last_screen_width
+        px = {stage_w - 324_f32, 16_f32}.max
+        py = {@last_screen_height - BAR_HEIGHT - 348_f32, 48_f32}.max
+        if style = panel[Garnet::UI::Style]?
+          panel << style.with_layout(style.layout.with_position(x: px, y: py))
+        end
+        panel << Garnet::UI::Shown.new(@eq_open)
+      end
+      sync_eq_to_ui if @eq_open
+      @eq_open
+    end
+
+    private def apply_eq_preset(preset : Kino::DSP::GraphicEQ::Preset) : Nil
+      if ao = @audio_output
+        ao.eq.apply_preset(preset)
+        ao.eq.bypassed = false
+      end
+      if idx = EQ_PRESETS.index(preset)
+        @eq_preset_index = idx
+      end
+      @eq_preset_label.try { |l| l << Garnet::UI::LabelText.new(preset.to_s) }
+      @eq_bypass_label.try { |l| l << Garnet::UI::LabelText.new("On") }
+      sync_eq_to_ui
+    end
+
+    private def cycle_eq_preset : Nil
+      @eq_preset_index = (@eq_preset_index + 1) % EQ_PRESETS.size
+      apply_eq_preset(EQ_PRESETS[@eq_preset_index])
+    end
+
+    private def toggle_eq_bypass : Nil
+      if ao = @audio_output
+        ao.eq.bypassed = !ao.eq.bypassed?
+        @eq_bypass_label.try { |l| l << Garnet::UI::LabelText.new(ao.eq.bypassed? ? "Off" : "On") }
+      end
+    end
+
+    private def reset_eq : Nil
+      apply_eq_preset(Kino::DSP::GraphicEQ::Preset::Flat)
+    end
+
+    private def sync_eq_from_ui : Nil
+      ao = @audio_output
+      return unless ao
+      eq = ao.eq
+
+      if sl = @eq_preamp_slider
+        if amt = sl[Garnet::UI::Amount]?
+          val = amt.value
+          if (val - @last_eq_preamp).abs > 0.05_f32
+            @last_eq_preamp = val
+            eq.preamp_db = val.to_f64
+            @eq_preamp_label.try { |l| l << Garnet::UI::LabelText.new(format_db(val)) }
+          end
+        end
+      end
+
+      @eq_band_sliders.each_with_index do |sl, idx|
+        if amt = sl[Garnet::UI::Amount]?
+          val = amt.value
+          if (val - @last_eq_bands[idx]).abs > 0.05_f32
+            @last_eq_bands[idx] = val
+            eq.set_band(idx, val.to_f64)
+            @eq_band_labels[idx]?.try { |l| l << Garnet::UI::LabelText.new(format_db(val)) }
+            @eq_preset_label.try { |l| l << Garnet::UI::LabelText.new("Custom") }
+          end
+        end
+      end
+    end
+
+    private def sync_eq_to_ui : Nil
+      ao = @audio_output
+      return unless ao
+      eq = ao.eq
+
+      pre = eq.preamp_db.to_f32
+      @last_eq_preamp = pre
+      @eq_preamp_slider.try { |sl| sl << Garnet::UI::Amount.new(pre) }
+      @eq_preamp_label.try { |l| l << Garnet::UI::LabelText.new(format_db(pre)) }
+
+      10.times do |idx|
+        g = eq.band_gain(idx).to_f32
+        @last_eq_bands[idx] = g
+        @eq_band_sliders[idx]?.try { |sl| sl << Garnet::UI::Amount.new(g) }
+        @eq_band_labels[idx]?.try { |l| l << Garnet::UI::LabelText.new(format_db(g)) }
+      end
+      @eq_bypass_label.try { |l| l << Garnet::UI::LabelText.new(eq.bypassed? ? "Off" : "On") }
+    end
+
+    private def format_db(val : Float32) : String
+      sign = val > 0.05_f32 ? "+" : (val < -0.05_f32 ? "" : " ")
+      "#{sign}%.1f dB" % val
+    end
+
+    private def set_playback_speed(speed : Float64) : Nil
+      @playback_speed = speed.clamp(0.25, 4.0)
+      @session.try { |s| s.playback_speed = @playback_speed }
+      refresh_title_label!
+    end
+
+    private def refresh_title_label! : Nil
+      base = @current_title_text
+      suffix = String.build do |io|
+        if !@last_chapter_title.empty?
+          io << " — " << @last_chapter_title
+        end
+        if (@playback_speed - 1.0).abs > 0.01
+          io << " [%.2gx]" % @playback_speed
+        end
+      end
+      @title_label.try { |lbl| lbl << Garnet::UI::LabelText.new("#{base}#{suffix}") }
+    end
+
+    private def clear_prequeued_session! : Nil
+      @audio_output.try(&.queue_next(nil))
+      @prequeued_session.try(&.close)
+      @prequeued_session = nil
+      @prequeued_playlist_idx = nil
+    end
+
+    private def peek_next_playlist_index : Int32?
+      return nil if @playlist.empty?
+      case @playlist.repeat_mode
+      in .one?
+        @playlist.current_index >= 0 ? @playlist.current_index : 0
+      in .all?
+        return nil if @playlist.size == 0
+        (@playlist.current_index + 1) % @playlist.size
+      in .none?
+        nxt = @playlist.current_index + 1
+        nxt < @playlist.size ? nxt : nil
+      end
+    end
+
+    private def maybe_prequeue_next_track(s : MediaSession) : Nil
+      ao = @audio_output
+      return unless ao && s.audio_only? && s.playing?
+      return unless ao.gapless? || ao.crossfade_seconds > 0.0
+      return if @prequeued_session || ao.has_queued_next?
+      return if @playlist.shuffle? # shuffle order is randomized on advance
+
+      dur = s.duration
+      return unless dur > 0.0
+      lead = {ao.crossfade_seconds + 2.5, 3.0}.max
+      return unless (dur - s.current_time) <= lead
+
+      nxt_idx = peek_next_playlist_index
+      return unless nxt_idx
+      item = @playlist.items[nxt_idx]?
+      return unless item
+
+      begin
+        nxt_session = MediaSession.new(
+          item.path,
+          hardware: @hardware,
+          subtitle_backend: @subtitle_backend,
+          video_output_size: @fixed_output_resolution,
+          subtitle_output_size: @fixed_subtitle_resolution || @fixed_output_resolution,
+        )
+        return unless nxt_session.audio_only?
+        nxt_session.volume = s.volume
+        nxt_session.toggle_mute if s.muted? && !nxt_session.muted?
+        nxt_session.playback_speed = @playback_speed
+        @prequeued_session = nxt_session
+        @prequeued_playlist_idx = nxt_idx
+        ao.queue_next(nxt_session)
+      rescue
+        @prequeued_session = nil
+        @prequeued_playlist_idx = nil
+      end
+    end
+
+    private def promote_prequeued_session!(promoted : MediaSession) : Nil
+      old = @session
+      @session = promoted
+      if idx = @prequeued_playlist_idx
+        @playlist.select(idx)
+      end
+      @prequeued_session = nil
+      @prequeued_playlist_idx = nil
+      old.try(&.close) unless old.same?(promoted)
+
+      @last_scrubber_val = -1_f32
+      @last_chapter_title = ""
+      rebuild_scrubber_range!
+      rebuild_track_menus!
+      if item = @playlist.current_item
+        sub = item.artist.empty? ? "" : " — #{item.artist}"
+        @current_title_text = "#{item.display_title}#{sub}"
+      else
+        stem = File.basename(promoted.path, File.extname(promoted.path))
+        @current_title_text = stem.empty? ? File.basename(promoted.path) : stem
+      end
+      @title_revision &+= 1
+      refresh_title_label!
+      suffix = promoted.audio_only? ? " (Audio)" : ""
+      @on_title_change.try(&.call("Kino Player — #{File.basename(promoted.path)}#{suffix}"))
+    end
+
+    private def draw_chapter_ticks(queue : Garnet::Scene::RenderQueue) : Nil
+      return unless @last_overlay_visible
+      session = @session
+      return unless session && !session.chapters.empty? && session.duration > 0.0
+      scrubber = @scrubber
+      return unless scrubber
+      box = scrubber[Garnet::UI::Box]?
+      return unless box
+      rect = box.rect
+      return if rect.width <= 4_f32
+
+      dur = session.duration
+      tick_mat = Garnet::Graphics::Material.new(
+        Garnet::Graphics::TextureRegion.new(Garnet::Graphics::Drawing.white),
+        tint: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.72_f32),
+      )
+      drawing = Garnet::Graphics::Drawing.record do |canvas|
+        session.chapters.each do |ch|
+          next if ch.start_time <= 0.0 || ch.start_time >= dur
+          frac = (ch.start_time / dur).clamp(0.0, 1.0).to_f32
+          tx = rect.x + frac * rect.width - 1_f32
+          ty = rect.y + (rect.height - 10_f32) * 0.5_f32
+          canvas.save do
+            canvas.translate(tx, ty)
+            canvas.scale(2_f32, 10_f32)
+            canvas.draw_mesh(Garnet::Graphics::Drawing::QUAD, tick_mat)
+          end
+        end
+      end
+      queue.submit(drawing, Garnet::Scene::RenderQueue::UI + 5)
     end
 
     private def draw_subtitles_overlay(
