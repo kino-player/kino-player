@@ -207,14 +207,15 @@ module KinoPlayer
     end
 
     def toggle_playlist_panel : Bool
-      @playlist_open = !@playlist_open
-      @playlist_panel.try { |panel| panel << Garnet::UI::Shown.new(@playlist_open) }
-      @overlay.wake
-      @playlist_open
+      self.playlist_open = !@playlist_open
     end
 
     def playlist_open=(open : Bool) : Bool
       return open if @playlist_open == open
+      if open && @eq_open
+        @eq_open = false
+        @eq_panel.try { |panel| panel << Garnet::UI::Shown.new(false) }
+      end
       @playlist_open = open
       unless open
         dismiss_context_menu!
@@ -530,11 +531,12 @@ module KinoPlayer
             col.row(gap: 10_f32, align: :center) do |row|
               row.label(size: 12_f32, width: 52_f32) { PlayerPlugin.format_time(@session.try(&.current_time) || 0.0) }
 
-              dur = {@session.try(&.duration).try(&.to_f32) || 1_f32, 0.001_f32}.max
+              dur = @session.try(&.duration) || 0.0
+              init_frac = dur > 0.0 ? ((@session.try(&.current_time) || 0.0) / dur).clamp(0.0, 1.0).to_f32 : 0_f32
               @scrubber = row.slider(
-                (@session.try(&.current_time) || 0.0).to_f32,
+                init_frac,
                 minimum: 0_f32,
-                maximum: dur,
+                maximum: 1_f32,
                 grow: 1,
                 height: 22_f32,
               )
@@ -757,9 +759,8 @@ module KinoPlayer
     private def rebuild_scrubber_range! : Nil
       scrubber = @scrubber
       return unless scrubber
-      dur = {@session.try(&.duration).try(&.to_f32) || 1_f32, 0.001_f32}.max
-      scrubber << Garnet::UI::RangeControl.new(0_f32, dur, 0_f32)
       scrubber << Garnet::UI::Amount.new(0_f32)
+      @last_scrubber_val = 0_f32
     end
 
     private def rebuild_track_menus! : Nil
@@ -1562,10 +1563,11 @@ module KinoPlayer
       if s = @session
         if scrubber = @scrubber
           if amount = scrubber[Garnet::UI::Amount]?
-            val = amount.value
-            if (val - @last_scrubber_val).abs > 0.15_f32
-              s.seek(val.to_f64)
-              @last_scrubber_val = s.current_time.to_f32
+            frac = amount.value.clamp(0_f32, 1_f32)
+            dur = s.duration
+            if dur > 0.0 && (frac - @last_scrubber_val).abs > 0.002_f32
+              s.seek(frac.to_f64 * dur)
+              @last_scrubber_val = (s.current_time / dur).clamp(0.0, 1.0).to_f32
               @overlay.wake
             end
           end
@@ -1588,11 +1590,12 @@ module KinoPlayer
 
     private def sync_ui_from_session : Nil
       s = @session
-      cur = s ? s.current_time.to_f32 : 0_f32
+      dur = s ? s.duration : 0.0
+      cur_frac = (s && dur > 0.0) ? (s.current_time / dur).clamp(0.0, 1.0).to_f32 : 0_f32
       if scrubber = @scrubber
-        if (cur - @last_scrubber_val).abs > 0.02_f32
-          scrubber << Garnet::UI::Amount.new(cur)
-          @last_scrubber_val = cur
+        if (cur_frac - @last_scrubber_val).abs > 0.0005_f32
+          scrubber << Garnet::UI::Amount.new(cur_frac)
+          @last_scrubber_val = cur_frac
         end
       end
 
@@ -1670,7 +1673,7 @@ module KinoPlayer
       screen_h = screen ? screen.height : 720_f32
 
       pointer_over_bar = my >= (screen_h - BAR_HEIGHT - 24_f32) && my >= 0_f32
-      dropdown_open = any_popover_open? || @eq_open
+      dropdown_open = any_popover_open?
       is_playing = @session.try(&.playing?) || false
 
       visible = @overlay.update(
@@ -1706,8 +1709,8 @@ module KinoPlayer
       sh = screen.height
       @last_screen_width = full_w
       @last_screen_height = sh
-      # Reduce the video/visualizer area width when the right-side playlist panel is open.
-      stage_w = @playlist_open ? {full_w - PLAYLIST_PANEL_WIDTH, 1_f32}.max : full_w
+      # Reduce the video/visualizer area width when the right-side drawer (Playlist or EQ) is open.
+      stage_w = (@playlist_open || @eq_open) ? {full_w - PLAYLIST_PANEL_WIDTH, 1_f32}.max : full_w
       @last_video_area_width = stage_w
       linear_sampler = Garnet::Graphics::Sampler.new(Garnet::Graphics::Filter::Linear)
 
@@ -1807,7 +1810,6 @@ module KinoPlayer
       panel_bg = Garnet::Color.new(0.07_f32, 0.08_f32, 0.11_f32, 0.96_f32)
       panel_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.14_f32))
       hdr_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.10_f32))
-      eq_box = Garnet::UI::BoxStyle.new(fill: panel_bg, radius: 10_f32, border: panel_border)
       chip_box = Garnet::UI::BoxStyle.new(
         fill: Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.08_f32),
         radius: 6_f32,
@@ -1815,8 +1817,14 @@ module KinoPlayer
       )
 
       root_builder = Garnet::UI::Builder.new(root, @family, text_size: 12_f32, text_color: Garnet::Color::WHITE)
-      panel = root_builder.column(width: PLAYLIST_PANEL_WIDTH, padding: 0_f32, gap: 0_f32, box: eq_box) do |builder|
-        # Header bar matching the playlist panel (38pt height + bottom divider + "×" close button)
+      panel = root_builder.column(
+        width: PLAYLIST_PANEL_WIDTH,
+        min_height: 0_f32,
+        padding: 0_f32,
+        gap: 0_f32,
+        box: Garnet::UI::BoxStyle.new(fill: panel_bg, left: panel_border),
+      ) do |builder|
+        # Header bar identical to the playlist panel (38pt height + bottom divider + "×" close button)
         builder.row(
           height: 38_f32,
           padding: 10_f32,
@@ -1828,7 +1836,7 @@ module KinoPlayer
           hdr.spacer
           hdr.button("×", width: 22_f32, height: 22_f32, size: 12_f32) do |event|
             event.defer do
-              toggle_eq_panel if @eq_open
+              self.eq_open = false
               @overlay.wake
               nil
             end
@@ -1836,7 +1844,7 @@ module KinoPlayer
         end
 
         # Body: preset/bypass/reset controls + Preamp + 10 ISO bands
-        builder.column(padding: 12_f32, gap: 6_f32) do |body|
+        builder.column(padding: 12_f32, gap: 8_f32, grow: 1) do |body|
           body.row(gap: 6_f32, align: :center) do |bar|
             preset_btn = bar.button(nil, height: 24_f32, padding: 5_f32, box: chip_box) do |event|
               event.defer do
@@ -1891,26 +1899,27 @@ module KinoPlayer
         end
       end
 
-      if style = panel[Garnet::UI::Style]?
-        panel << style.with_layout(style.layout.with_position(x: 960_f32, y: 210_f32))
-      end
       panel << Garnet::UI::Shown.new(false)
       @eq_panel = panel
     end
 
     def toggle_eq_panel : Bool
-      @eq_open = !@eq_open
-      if panel = @eq_panel
-        stage_w = @last_video_area_width > 0_f32 ? @last_video_area_width : @last_screen_width
-        px = {stage_w - PLAYLIST_PANEL_WIDTH - 20_f32, 16_f32}.max
-        py = {@last_screen_height - BAR_HEIGHT - 386_f32, 48_f32}.max
-        if style = panel[Garnet::UI::Style]?
-          panel << style.with_layout(style.layout.with_position(x: px, y: py))
-        end
-        panel << Garnet::UI::Shown.new(@eq_open)
+      self.eq_open = !@eq_open
+    end
+
+    def eq_open=(open : Bool) : Bool
+      return open if @eq_open == open
+      if open && @playlist_open
+        @playlist_open = false
+        dismiss_context_menu!
+        hide_playlist_tooltip!
+        @playlist_panel.try { |panel| panel << Garnet::UI::Shown.new(false) }
       end
+      @eq_open = open
+      @eq_panel.try { |panel| panel << Garnet::UI::Shown.new(@eq_open) }
       sync_eq_to_ui if @eq_open
-      @eq_open
+      @overlay.wake
+      open
     end
 
     private def apply_eq_preset(preset : Kino::DSP::GraphicEQ::Preset) : Nil
