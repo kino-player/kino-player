@@ -48,8 +48,6 @@ module KinoPlayer
       Speed200
       PrevChapter
       NextChapter
-      PrevSubsong
-      NextSubsong
       Quit
     end
 
@@ -275,8 +273,6 @@ module KinoPlayer
           add_handler.call("speed200:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::Speed200) })
           add_handler.call("prevChapter:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::PrevChapter) })
           add_handler.call("nextChapter:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::NextChapter) })
-          add_handler.call("prevSubsong:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::PrevSubsong) })
-          add_handler.call("nextSubsong:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) { MacMenu.push_action(Action::NextSubsong) })
           add_handler.call("quitPlayer:", ->(_s : LibObjC::Id, _c : LibObjC::Sel, _sender : LibObjC::Id) {
             MacMenu.push_action(Action::Quit)
           })
@@ -326,8 +322,6 @@ module KinoPlayer
         add_item(play_menu, "Next Track", "nextTrack:", "", target: @@target)
         add_item(play_menu, "Previous Chapter", "prevChapter:", "", target: @@target)
         add_item(play_menu, "Next Chapter", "nextChapter:", "", target: @@target)
-        add_item(play_menu, "Previous Subsong", "prevSubsong:", "", target: @@target)
-        add_item(play_menu, "Next Subsong", "nextSubsong:", "", target: @@target)
         add_item(play_menu, "Rewind 10 Seconds", "seekBackward:", "[", modifiers: cmd_mask, target: @@target)
         add_item(play_menu, "Forward 10 Seconds", "seekForward:", "]", modifiers: cmd_mask, target: @@target)
         add_separator(play_menu)

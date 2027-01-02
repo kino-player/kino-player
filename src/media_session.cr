@@ -207,6 +207,7 @@ module KinoPlayer
     end
 
     def prev_chapter : Bool
+      return prev_subsong if @chapters.empty? && @retro_subsongs
       return false if @chapters.empty?
       idx = -1
       @chapters.each_with_index do |ch, i|
@@ -218,6 +219,7 @@ module KinoPlayer
     end
 
     def next_chapter : Bool
+      return next_subsong if @chapters.empty? && @retro_subsongs
       return false if @chapters.empty?
       @chapters.each do |ch|
         if ch.start_time > @current_time + 0.25

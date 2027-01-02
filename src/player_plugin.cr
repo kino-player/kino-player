@@ -1486,12 +1486,6 @@ module KinoPlayer
         in .next_chapter?
           @session.try(&.next_chapter)
           @overlay.wake
-        in .prev_subsong?
-          @session.try(&.prev_subsong)
-          @overlay.wake
-        in .next_subsong?
-          @session.try(&.next_subsong)
-          @overlay.wake
         in .quit?
           world.exit
         end
