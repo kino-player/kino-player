@@ -28,7 +28,10 @@ module KinoPlayer
 
     AUDIO_ONLY_EXTS = Set{
       ".mp3", ".flac", ".wav", ".aiff", ".aif", ".aifc", ".caf",
-      ".ogg", ".oga", ".opus", ".aac", ".adts", ".ac3", ".m4a", ".mka",
+      ".ogg", ".oga", ".opus", ".aac", ".adts", ".ac3", ".eac3", ".ec3",
+      ".dts", ".wv", ".thd", ".mlp", ".m4a", ".mka", ".wma",
+      ".mod", ".xm", ".s3m", ".it", ".mid", ".midi",
+      ".vgm", ".vgz", ".spc", ".nsf", ".nsfe", ".sid",
     }
 
     getter path : String

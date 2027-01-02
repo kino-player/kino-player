@@ -66,12 +66,15 @@ module KinoPlayer
     PLAYLIST_ROW_HEIGHT  =  34_f32
 
     MEDIA_EXTENSIONS = [
-      "mp4", "m4v", "mov", "mkv", "webm", "ts", "m2ts",
-      "mp3", "flac", "wav", "aiff", "aif", "caf", "ogg", "opus", "aac", "m4a", "mka", "ac3",
+      "mp4", "m4v", "mov", "mkv", "webm", "ts", "m2ts", "avi", "flv", "asf", "wmv",
+      "mp3", "flac", "wav", "aiff", "aif", "caf", "ogg", "opus", "aac", "m4a", "mka",
+      "ac3", "eac3", "ec3", "dts", "wv", "thd", "mlp", "wma",
+      "mod", "xm", "s3m", "it", "mid", "midi",
+      "vgm", "vgz", "spc", "nsf", "nsfe", "sid",
       "m3u8", "m3u",
     ]
     PLAYLIST_EXTENSIONS = ["m3u8", "m3u"]
-    SUBTITLE_EXTENSIONS = ["srt", "vtt", "ass", "ssa", "sup"]
+    SUBTITLE_EXTENSIONS = ["srt", "vtt", "ass", "ssa", "sup", "idx", "sub"]
     PRESET_EXTENSIONS   = ["milk"]
 
     getter session : MediaSession?

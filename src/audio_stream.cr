@@ -2,12 +2,21 @@ require "garnet-audio"
 require "./media_session"
 
 module KinoPlayer
-  # `Garnet::Audio::SoundSource` streaming live stereo 48 kHz PCM from the active `MediaSession?`.
+  # `Garnet::Audio::SoundSource` streaming live stereo 48 kHz PCM from the active `MediaSession?`,
+  # optionally processed through a `Kino::DSP::Chain` (10-band GraphicEQ + brickwall Limiter).
   class SessionAudioSource < Garnet::Audio::SoundSource
     property session : MediaSession?
+    getter dsp_chain : Kino::DSP::Chain
+    getter eq : Kino::DSP::GraphicEQ
+    getter limiter : Kino::DSP::Limiter
     @closed : Bool = false
 
     def initialize(@session : MediaSession? = nil)
+      @eq = Kino::DSP::GraphicEQ.new
+      @limiter = Kino::DSP::Limiter.new(ceiling_db: -0.3_f32)
+      @dsp_chain = Kino::DSP::Chain.new
+      @dsp_chain << @eq
+      @dsp_chain << @limiter
     end
 
     def render(output : Slice(Float32), sample_rate : Int32) : Int32
@@ -28,6 +37,9 @@ module KinoPlayer
       end
       if written < total_frames
         output[written * 2, (total_frames - written) * 2].fill(0.0_f32)
+      end
+      if written > 0
+        @dsp_chain.process(output[0, written * 2], sample_rate, 2)
       end
       total_frames
     end

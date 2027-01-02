@@ -9,7 +9,7 @@ STDLIB=$(crystal env CRYSTAL_PATH)
 STDLIB=${STDLIB#lib:}
 
 SEARCH="$STDLIB"
-for dir in "$KINO_ROOT"/kino*/src; do
+for dir in "$KINO_ROOT"/kino*/src "$KINO_ROOT"/melody-bay/src; do
   [ -d "$dir" ] && SEARCH="$SEARCH:$dir"
 done
 for dir in "$GARNET_ROOT"/*/src; do

@@ -123,8 +123,12 @@ cat > "$CONTENTS/Info.plist" << PLIST
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>mp4</string><string>mov</string><string>mkv</string><string>webm</string><string>ts</string>
+        <string>avi</string><string>flv</string><string>asf</string><string>wmv</string>
         <string>mp3</string><string>flac</string><string>aac</string><string>m4a</string><string>ogg</string>
-        <string>opus</string><string>wav</string><string>aiff</string><string>ac3</string>
+        <string>opus</string><string>wav</string><string>aiff</string><string>caf</string><string>ac3</string>
+        <string>eac3</string><string>dts</string><string>wv</string><string>thd</string><string>mlp</string><string>wma</string>
+        <string>mod</string><string>xm</string><string>s3m</string><string>it</string><string>mid</string><string>midi</string>
+        <string>vgm</string><string>vgz</string><string>spc</string><string>nsf</string><string>nsfe</string><string>sid</string>
         <string>m3u8</string><string>m3u</string>
       </array>
     </dict>
