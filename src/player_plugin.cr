@@ -83,6 +83,13 @@ module KinoPlayer
     getter overlay : OverlayController = OverlayController.new
     getter visualizer : Milkdrop::Visualizer = Milkdrop::Visualizer.new(1280, 720)
     getter last_video_area_width : Float32 = 0_f32
+
+    # Right edge of the draggable titlebar strip (excludes any open right-side drawer
+    # so clicks on the Playlist/EQ header and its close button reach Garnet::UI).
+    def titlebar_drag_right_edge : Float32
+      (@playlist_open || @eq_open) ? {@last_screen_width - PLAYLIST_PANEL_WIDTH, 0_f32}.max : @last_screen_width
+    end
+
     property on_title_change : (String -> Nil)? = nil
 
     @audio_output : AudioOutput? = nil
@@ -717,14 +724,17 @@ module KinoPlayer
           hdr_border = Garnet::UI::Border.new(1_f32, Garnet::Color.new(1_f32, 1_f32, 1_f32, 0.10_f32))
           panel.row(
             height: 38_f32,
-            padding: 10_f32,
+            padding_left: 12_f32,
+            padding_right: 8_f32,
+            padding_top: 0_f32,
+            padding_bottom: 0_f32,
             gap: 6_f32,
             align: :center,
             box: Garnet::UI::BoxStyle.new(bottom: hdr_border),
           ) do |hdr|
             @playlist_header_label = hdr.label("Playlist (#{@playlist.size})", size: 13_f32, color: Garnet::Color::WHITE)
             hdr.spacer
-            hdr.button("×", width: 22_f32, height: 22_f32, size: 12_f32) do |event|
+            hdr.button("×", width: 22_f32, height: 22_f32, padding: 0_f32, align: :center, justify: :center, size: 13_f32) do |event|
               event.defer { self.playlist_open = false; nil }
             end
           end
@@ -1835,14 +1845,17 @@ module KinoPlayer
         # Header bar identical to the playlist panel (38pt height + bottom divider + "×" close button)
         builder.row(
           height: 38_f32,
-          padding: 10_f32,
+          padding_left: 12_f32,
+          padding_right: 8_f32,
+          padding_top: 0_f32,
+          padding_bottom: 0_f32,
           gap: 6_f32,
           align: :center,
           box: Garnet::UI::BoxStyle.new(bottom: hdr_border),
         ) do |hdr|
           hdr.label("Equalizer", size: 13_f32, color: Garnet::Color::WHITE)
           hdr.spacer
-          hdr.button("×", width: 22_f32, height: 22_f32, size: 12_f32) do |event|
+          hdr.button("×", width: 22_f32, height: 22_f32, padding: 0_f32, align: :center, justify: :center, size: 13_f32) do |event|
             event.defer do
               self.eq_open = false
               @overlay.wake

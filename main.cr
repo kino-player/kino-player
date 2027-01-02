@@ -141,8 +141,8 @@ require "./src/player_plugin"
       x, y = viewport.to_logical(event.x, event.y)
       devices.mouse_move(x, y, Garnet::Input::PointerInfo::MOUSE)
       # Allow dragging the frameless edge-to-edge window from the top 36pt strip
-      # (outside the traffic light buttons and outside the playlist panel).
-      if event.kind.mouse_down? && event.button == 0 && y >= 0_f32 && y <= 36_f32 && x > 84_f32 && x < plugin.last_video_area_width
+      # (outside the traffic light buttons and outside any open right-side panel).
+      if event.kind.mouse_down? && event.button == 0 && y >= 0_f32 && y <= 36_f32 && x > 84_f32 && x < plugin.titlebar_drag_right_edge
         window.begin_drag
         return
       end
